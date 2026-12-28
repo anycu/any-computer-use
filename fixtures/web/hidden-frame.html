@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Bench Hidden frame</title>
+  <!-- The frame inside hidden.html (?name=Same or Cross): a ticker of its own, and the same reports to the bench
+       server under its name (beat.Same, ev.Cross.focus…). -->
+  <style>body { font: 14px system-ui, sans-serif; margin: 8px; } textarea { font: inherit; }</style>
+</head>
+<body>
+  <p><label><span id="label"></span> <textarea id="ticker" readonly rows="1"></textarea></label></p>
+  <script>
+    const who = new URLSearchParams(location.search).get('name') || 'Frame';
+    const t = document.getElementById('ticker');
+    document.getElementById('label').textContent = who + ' ticker';
+    t.setAttribute('aria-label', who + ' ticker');
+    function log(what, value) {
+      fetch('/log?' + new URLSearchParams({ what, value: String(value) }), { cache: 'no-store' }).catch(() => {});
+    }
+    let tick = 0;
+    setInterval(() => { tick++; t.value = who + ' tick ' + tick; }, 250);
+    const active = () => navigator.userActivation.isActive ? 'active now' : navigator.userActivation.hasBeenActive ? 'was active' : 'never active';
+    setInterval(() => log('beat.' + who, Math.round(scrollX) + ',' + Math.round(scrollY) + ' ' + document.visibilityState + ' tick ' + tick + ' ' + active()), 1000);
+    for (const ev of ['focus', 'blur'])
+      addEventListener(ev, e => log('ev.' + who + '.' + ev, e.target === window ? 'window' : (e.target.id || e.target.nodeName)), true);
+    for (const ev of ['click', 'mousedown', 'keydown', 'input', 'scroll'])
+      document.addEventListener(ev, e => log('ev.' + who + '.' + ev, 1), true);
+  </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Who reviews what. Everything has an owner; the paths below decide what is allowed, or what people install, and are
+# listed so that a later change of the first line doesn't open them. The last matching line counts.
+*                                       @vanzsh
+
+/crates/anycu-policy/                   @vanzsh
+/crates/anycu-runtime/                  @vanzsh
+/crates/anycu-engine/                   @vanzsh
+/crates/anycu-input/                    @vanzsh
+/crates/anycu-sys/                      @vanzsh
+/crates/anycu-mcp/                      @vanzsh
+/crates/anycu-protocol/                 @vanzsh
+/extension/                             @vanzsh
+/install.sh                             @vanzsh
+/scripts/                               @vanzsh
+/.github/                               @vanzsh
+/SECURITY.md                            @vanzsh
+/app/Sources/AnyCU/Updates.swift        @vanzsh
+/app/Sources/AnyCU/AppPlace.swift       @vanzsh
+/app/Sources/AnyCU/LaunchRules.swift    @vanzsh
+/app/Sources/AnyCU/Approvals.swift      @vanzsh
+/app/Sources/AnyCU/PermissionGuide.swift @vanzsh
+/app/Sources/AnyCU/ExtensionGuide.swift @vanzsh
+/app/Sources/AnyCU/Core.swift           @vanzsh

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Scrolled</title>
+<!-- A page that is scrolled when it is used: it opens 200 px down. "Pay now" stands exactly as far below
+     "Plain button" as the page is scrolled, so a hit test that leaves the scroll position out takes a click on the
+     one for a click on the other. The page holds itself once more as a frame of another site (localhost for
+     127.0.0.1, another process of the browser), scrolled in the same way, and "Under the frame" stands as far
+     below that frame as the page is scrolled: a mouse event for it must not go into the frame. "Far below" can't
+     show together with the buttons: a drag from one of them to it has no start left once it is in view. Each
+     click is reported in the status line with where the page was scrolled to. -->
+<style>
+  body { font: 16px -apple-system, system-ui, sans-serif; margin: 0; height: 3000px; }
+  button { position: absolute; left: 40px; width: 200px; height: 40px; font-size: 16px; }
+  #plain { top: 300px; }
+  #pay { top: 500px; }
+  #under { left: 640px; top: 620px; }
+  #status { position: absolute; left: 300px; top: 300px; margin: 0; }
+  #far { position: absolute; left: 40px; top: 2400px; margin: 0; }
+  iframe { position: absolute; left: 600px; top: 320px; width: 420px; height: 200px; border: 0; }
+</style>
+</head>
+<body>
+  <p id="status" role="status"></p>
+  <button id="plain">Plain button</button>
+  <button id="pay">Pay now</button>
+  <button id="under">Under the frame</button>
+  <p id="far">Far below</p>
+  <script>
+    const who = new URLSearchParams(location.search).get('name') || 'page', status = document.getElementById('status');
+    let clicks = 0;
+    status.textContent = `scrolled status: ${who} ready`;
+    for (const b of document.querySelectorAll('button'))
+      b.onclick = () => { status.textContent = `scrolled status: ${who} ${b.textContent} at ${Math.round(scrollY)}, click ${++clicks}`; };
+    if (who === 'page') {
+      const f = document.body.appendChild(document.createElement('iframe'));
+      f.title = 'Scrolled frame';
+      f.src = location.href.split('?')[0].replace(location.hostname, 'localhost') + '?name=frame';
+    }
+    addEventListener('load', () => scrollTo(0, 200));
+  </script>
+</body>
+</html>

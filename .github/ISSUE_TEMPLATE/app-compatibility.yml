@@ -1,0 +1,60 @@
+name: An app doesn't work with AnyCU
+description: An agent can't read or control something in a Mac app.
+labels: ["app compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Don't paste passwords, keys or screenshots that show private data.
+        Some apps are hidden from agents on purpose, such as terminals, System Settings and password managers.
+  - type: input
+    id: app
+    attributes:
+      label: App and version
+      description: The version is in the app's About window.
+    validations:
+      required: true
+  - type: textarea
+    id: asked
+    attributes:
+      label: What the agent was asked to do
+    validations:
+      required: true
+  - type: textarea
+    id: returned
+    attributes:
+      label: What AnyCU returned
+      description: The tool result the agent got, or the Activity line. Remove private names and text.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: by-hand
+    attributes:
+      label: Does the same step work by hand?
+      options:
+        - "Yes"
+        - "No"
+        - I haven't tried
+    validations:
+      required: true
+  - type: input
+    id: anycu-version
+    attributes:
+      label: AnyCU version
+      description: Settings → Advanced → Version, or the commit you built.
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+      description: For example Claude Code, Codex or T3 Code.
+    validations:
+      required: true

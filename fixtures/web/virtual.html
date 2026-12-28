@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Virtual</title>
+<style>
+  body { font: 15px -apple-system, system-ui, sans-serif; margin: 24px; }
+  #list { height: 420px; overflow-y: auto; border: 1px solid #999; position: relative; width: 640px; }
+  .row { position: absolute; left: 0; right: 0; height: 56px; padding: 4px 10px; box-sizing: border-box; }
+  .who { font-weight: 600; font-size: 12px; }
+</style>
+</head>
+<body>
+  <h1>Bench Virtual</h1>
+  <!-- A transcript the way meeting tools draw it: 300 turns in a scrolling box of its own,
+       but only the rows on screen (plus two either side) exist in the page. The same two
+       speaker names repeat on every turn; each turn's text is unique ("Turn N of 300 …").
+       Rows load 150 ms after a scroll, like a list that fetches as it goes. -->
+  <p>Transcript of the weekly call</p>
+  <div id="list" role="list" aria-label="Transcript"><div id="pad"></div></div>
+  <p>End of page footer</p>
+  <script>
+    const N = 300, H = 56, list = document.getElementById('list'), pad = document.getElementById('pad');
+    pad.style.height = (N * H) + 'px';
+    let timer = null;
+    function draw() {
+      const first = Math.max(0, Math.floor(list.scrollTop / H) - 2);
+      const last = Math.min(N - 1, Math.ceil((list.scrollTop + list.clientHeight) / H) + 2);
+      list.querySelectorAll('.row').forEach(r => r.remove());
+      for (let i = first; i <= last; i++) {
+        const r = document.createElement('div');
+        r.className = 'row'; r.setAttribute('role', 'listitem'); r.style.top = (i * H) + 'px';
+        const who = document.createElement('div'); who.className = 'who';
+        who.textContent = i % 2 ? 'Speaker Two' : 'Speaker One';
+        const what = document.createElement('div');
+        what.textContent = 'Turn ' + (i + 1) + ' of ' + N + ' says something about item ' + (i * 7 % 13) + '.';
+        r.append(who, what); list.append(r);
+      }
+    }
+    list.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(draw, 150); });
+    draw();
+  </script>
+</body>
+</html>

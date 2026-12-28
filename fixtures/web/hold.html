@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Hold</title>
+<style>body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; } button { width: 220px; height: 44px; }</style>
+</head>
+<body>
+  <h1>Bench Hold</h1>
+  <p id="status" role="status">status: none</p>
+  <!-- Confirms only after the button was held down for 1 s; a short press says so. -->
+  <button id="hold">Hold 1 s to confirm</button>
+  <script>
+    const b = document.getElementById('hold'), s = document.getElementById('status');
+    let t0 = 0;
+    b.addEventListener('pointerdown', () => { t0 = performance.now(); });
+    b.addEventListener('pointerup', () => {
+      const ms = performance.now() - t0;
+      s.textContent = ms >= 1000 ? 'status: confirmed' : 'status: too short';
+    });
+  </script>
+</body>
+</html>

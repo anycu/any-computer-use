@@ -1,0 +1,56 @@
+# Runs each target of fuzz/ (fuzz/README.md): a minute on a pull request, twenty every week or by hand.
+# An input that breaks one is kept as an artifact.
+name: fuzz
+on:
+  pull_request:
+    paths: ["crates/**", "fuzz/**", ".github/workflows/fuzz.yml"]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds for each target
+        type: number
+        default: 1200
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: settings, image: ubuntu-latest }
+          # Their crates call macOS.
+          - { target: site, image: macos-26 }
+          - { target: redact, image: macos-26 }
+          - { target: agent_config, image: macos-26 }
+          - { target: markdown, image: macos-26 }
+          - { target: messages, image: macos-26 }
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 60
+    env:
+      NIGHTLY: nightly-2026-12-20
+      TARGET: ${{ matrix.target }}
+      SECONDS_EACH: ${{ github.event_name == 'pull_request' && 60 || inputs.seconds || 1200 }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$NIGHTLY" --profile minimal
+      - run: cargo "+$NIGHTLY" install cargo-fuzz --locked --version 0.13.2
+      - name: Fuzz
+        run: |
+          mkdir -p "fuzz/corpus/$TARGET"
+          cargo "+$NIGHTLY" fuzz run "$TARGET" "fuzz/corpus/$TARGET" "fuzz/seeds/$TARGET" -- \
+            "-max_total_time=$SECONDS_EACH" -timeout=10 -max_len=2000
+      - name: Keep the input that broke it
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts/
+          if-no-files-found: ignore

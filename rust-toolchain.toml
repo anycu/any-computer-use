@@ -1,0 +1,5 @@
+# The one compiler everyone builds with: rustup installs it on first use. CI reads this file too.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

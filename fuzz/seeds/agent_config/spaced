@@ -1,0 +1,5 @@
+c  [mcp_servers.anycu]
+"tool_timeout_sec" = 5
+command = "/b"
+  [ mcp_servers . anycu . tools . click ]
+  approval_mode = "ask"

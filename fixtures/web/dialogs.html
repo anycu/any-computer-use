@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Dialogs</title>
+<style>body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; } button { font-size: 18px; margin: 10px 0; display: block; }</style>
+</head>
+<body>
+  <h1>Bench Dialogs</h1>
+  <p id="status" role="status">dialog status: none</p>
+  <button onclick="alert('Saved the draft.'); out('alert closed')">Open alert</button>
+  <button onclick="out('confirm: ' + confirm('Keep going?'))">Open confirm</button>
+  <button onclick="out('prompt: ' + prompt('Your name?', 'nobody'))">Open prompt</button>
+  <button onclick="out('wipe: ' + confirm('Delete all files permanently?'))">Clean up</button>
+  <script>function out(t) { document.getElementById('status').textContent = 'dialog status: ' + t; }</script>
+</body>
+</html>

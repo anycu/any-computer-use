@@ -1,0 +1,4 @@
+m{
+  "theme": "One",
+  "mcpServers": {"mine": {"command": "/m", "args": [1, 2.5]}}
+}

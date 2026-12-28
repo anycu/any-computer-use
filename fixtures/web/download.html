@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Download</title>
+<style>body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; } a { font-size: 20px; }</style>
+</head>
+<body>
+  <h1>Bench Download</h1>
+  <p id="status" role="status">download status: ready</p>
+  <!-- bench-download.txt is written into the served copy by scripts/chrome-fixture.sh. -->
+  <p><a id="dl" href="bench-download.txt" download="anycu-bench-download.txt"
+        onclick="document.getElementById('status').textContent = 'download status: clicked trusted=' + event.isTrusted">Download the sample file</a></p>
+</body>
+</html>

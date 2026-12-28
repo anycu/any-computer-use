@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Moves</title>
+<style>body { font: 16px -apple-system, system-ui, sans-serif; margin: 20px; } #tray, #late { width: 200px; height: 80px; background: #cde; }</style>
+</head>
+<body>
+  <p id="status" role="status">moves status: ready</p>
+  <!-- Both change the page 2.5 s later: while the user is still looking at an approval card. (?left: a new address each time,
+       which Chrome has to ask the server for.) -->
+  <button onclick="setTimeout(() => location = 'http://blocked.localhost:' + location.port + '/moves.html?left=' + Date.now(), 2500)">Leave soon</button>
+  <button onclick="setTimeout(() => { tray.outerHTML = '<div id=late role=img aria-label=&quot;Late tray&quot;></div>'; }, 2500)">Swap soon</button>
+  <button id="buy" onclick="say('bought')">Buy now</button>
+  <button id="send" onclick="say('sent')">Send message</button>
+  <div id="tray" role="img" aria-label="Tray"></div>
+  <script>
+    // Also told to the server, so a test knows of input in a page AnyCU may not read.
+    const say = t => { document.getElementById('status').textContent = 'moves status: ' + t; new Image().src = '/input-' + t; };
+    for (const id of ['buy', 'send']) document.getElementById(id).addEventListener('mousedown', () => say('pressed'));
+  </script>
+</body>
+</html>

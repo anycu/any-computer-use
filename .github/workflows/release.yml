@@ -1,0 +1,182 @@
+# A tag (v1.2.3, v1.2.3-beta.1) builds the release and makes a draft on GitHub; a person publishes it.
+# A push to ci/release-test is a dry run: the same build, kept as workflow artifacts for three days, no release.
+# A dry run never gets AnyCU's signature: anyone signed in to GitHub can download the artifacts of a public
+# repository, so it is always a TEST build with a throwaway identity, which install.sh refuses.
+# How a release is made, and what to check before publishing: docs/releasing.md.
+name: release
+on:
+  push:
+    branches: [ci/release-test]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    # The Xcode the app is developed and tested with, so people get the build that was tested. The other line is the
+    # fallback; use one of the two.
+    strategy:
+      matrix:
+        include:
+          - { image: xcode-27, xcode: "27.3" }
+          # - { image: macos-26, xcode: "26.6" }
+    runs-on: ${{ matrix.image }}
+    # Holds the signing key and lets it out for a tag only, once the maintainer approves the run (docs/releasing.md).
+    environment: ${{ github.ref_type == 'tag' && 'release' || '' }}
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Version and release text
+        run: |
+          if [ ! -d "$DEVELOPER_DIR" ]; then
+            echo "::error::This image has no $DEVELOPER_DIR any more. It has: $(echo /Applications/Xcode_*.app)"
+            exit 1
+          fi
+          version="$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"(.*)"/\1/')"
+          version="${version%-dev}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/out"
+          [ "$GITHUB_REF_TYPE" = tag ] || exit 0
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml says $version."
+            exit 1
+          fi
+          # That version's section of the changelog, without its heading.
+          awk -v heading="## [$version]" '/^## / { on = index($0, heading) == 1; next } on' CHANGELOG.md > "$RUNNER_TEMP/out/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/out/notes.md"; then
+            echo "::error::CHANGELOG.md has no section [$version]."
+            exit 1
+          fi
+
+      # The version rust-toolchain.toml pins.
+      - run: rustup toolchain install
+
+      # Dependencies' build scripts and macros run here, before the signing key is on this machine. The build that is
+      # signed below finds everything compiled.
+      - name: Compile
+        run: ANYCU_VERSION="$VERSION" ANYCU_SIGN_ID=- scripts/build-app.sh --release
+
+      - name: Signing identity
+        env:
+          ANYCU_CERT_P12: ${{ github.ref_type == 'tag' && secrets.ANYCU_CERT_P12 || '' }}
+          ANYCU_CERT_PASSWORD: ${{ github.ref_type == 'tag' && secrets.ANYCU_CERT_PASSWORD || '' }}
+        run: |
+          keychain="$RUNNER_TEMP/anycu-signing.keychain-db"
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            id="$(scripts/signing-keychain.sh "$keychain")"
+            echo "TEST=--test" >> "$GITHUB_ENV"
+          elif [ -n "$ANYCU_CERT_P12" ] && [ -n "$ANYCU_CERT_PASSWORD" ]; then
+            trap 'rm -f "$RUNNER_TEMP/identity.p12"' EXIT
+            (umask 077; printf %s "$ANYCU_CERT_P12" | base64 -D > "$RUNNER_TEMP/identity.p12")
+            id="$(scripts/signing-keychain.sh "$keychain" "$RUNNER_TEMP/identity.p12")"
+          else
+            echo "::error::A release needs the secrets ANYCU_CERT_P12 and ANYCU_CERT_PASSWORD in the environment \"release\" (scripts/release-setup.sh)."
+            exit 1
+          fi
+          # On macOS 26, codesign finds an identity only in a keychain of the search list, even with --keychain.
+          security list-keychains -d user -s "$keychain" ~/Library/Keychains/login.keychain-db
+          echo "ANYCU_SIGN_ID=$id" >> "$GITHUB_ENV"
+          echo "ANYCU_SIGN_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: scripts/release.sh "$VERSION" ${TEST:+"$TEST"}
+
+      - name: Delete the signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/anycu-signing.keychain-db" || true
+
+      - name: Files and summary
+        run: |
+          mv dist/release/AnyCU*.zip dist/release/AnyCU*.dmg dist/release/VERSION* dist/release/anycu*.rb dist/release/SHA256SUMS* "$RUNNER_TEMP/out/"
+          {
+            echo "## AnyCU $VERSION${TEST:+ (TEST BUILD)}"
+            echo
+            if [ -n "${TEST:-}" ]; then
+              echo "**A test build, not for people:** it is signed with a throwaway identity, and install.sh refuses it."
+              echo
+            fi
+            echo "For Apple silicon only. Built with $(xcodebuild -version | paste -sd ' ' -), the macOS $(xcrun --sdk macosx --show-sdk-version) SDK and $(rustc --version)."
+            echo
+            echo '```'
+            (cd "$RUNNER_TEMP/out" && ls -l AnyCU* VERSION* anycu*.rb SHA256SUMS* && echo && cat SHA256SUMS* && echo)
+            codesign -d -r- dist/release/AnyCU.app 2>/dev/null
+            echo '```'
+            if [ "$GITHUB_REF_TYPE" != tag ]; then
+              echo
+              echo "A dry run: no release was made, and there is no build provenance. The files expire in three days."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 3
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: files
+
+      - name: Check the files
+        working-directory: files
+        run: sha256sum --check --strict SHA256SUMS
+
+      # GitHub offers attestations to public repositories only (on its free plans).
+      - name: Build provenance
+        id: provenance
+        if: github.event.repository.visibility == 'public'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            files/AnyCU.zip
+            files/AnyCU.dmg
+
+      - name: Malware scan
+        continue-on-error: true
+        working-directory: files
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          if [ -z "$VT_API_KEY" ]; then
+            echo "No VT_API_KEY: docs/releasing.md says how to scan by hand." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Files over 32 MB need an upload address of their own; it takes smaller ones too.
+          to="$(curl -fsS -H "x-apikey: $VT_API_KEY" https://www.virustotal.com/api/v3/files/upload_url | jq -er .data)"
+          curl -fsS -H "x-apikey: $VT_API_KEY" -F file=@AnyCU.dmg "$to" | jq -e .data.id
+          sum="$(sha256sum AnyCU.dmg | cut -d ' ' -f 1)"
+          printf '\nMalware scan of AnyCU.dmg: https://www.virustotal.com/gui/file/%s\n' "$sum" >> notes.md
+
+      - name: Draft release
+        working-directory: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROVENANCE: ${{ steps.provenance.outcome }}
+        run: |
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; esac
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag ${pre:+"$pre"} \
+            --title "AnyCU ${GITHUB_REF_NAME#v}" --notes-file notes.md AnyCU.dmg AnyCU.zip VERSION anycu.rb SHA256SUMS
+          {
+            echo "The draft of $GITHUB_REF_NAME is on the repository's Releases page. Nothing is public until you publish it."
+            if [ "$PROVENANCE" = skipped ]; then
+              echo
+              echo "No build provenance: GitHub offers it to public repositories only."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

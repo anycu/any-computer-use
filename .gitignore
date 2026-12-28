@@ -1,0 +1,20 @@
+.build/
+/target/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+DerivedData/
+/dist/
+
+.DS_Store
+__pycache__/
+*.pyc
+
+# What the test runs write down
+/tests/*/results/
+
+# GitHub's counters, one file a day (the maintainer's)
+/launch-data/
+
+# The rules and settings of one machine
+/AGENTS.local.md
+/scripts/dev-env.local.sh

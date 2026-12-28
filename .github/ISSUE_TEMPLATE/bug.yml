@@ -1,0 +1,57 @@
+name: Bug
+description: Something in AnyCU doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Don't paste passwords, keys or screenshots that show private data.
+        If the bug lets an agent get past AnyCU's rules, don't open an issue: use
+        [the private report](https://github.com/anycu/any-computer-use/security/advisories/new).
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Asked the agent to …
+        2. AnyCU …
+    validations:
+      required: true
+  - type: input
+    id: anycu-version
+    attributes:
+      label: AnyCU version
+      description: Settings → Advanced → Version, or the commit you built.
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+      description: For example Claude Code, Codex or T3 Code.
+    validations:
+      required: true
+  - type: textarea
+    id: activity
+    attributes:
+      label: Activity line
+      description: If there is one, copy what Activity shows for the step. Remove private names and text.
+      render: text

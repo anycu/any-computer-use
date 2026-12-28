@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+license = "MIT"
+authors = ["Vansh (vanzsh)"]
+repository = "https://github.com/anycu/any-computer-use"
+keywords = ["mcp", "computer-use", "macos", "accessibility", "agents"]
+categories = ["accessibility", "os::macos-apis", "development-tools"]
+
+[workspace.dependencies]
+anycu-sys = { path = "crates/anycu-sys" }
+anycu-ax = { path = "crates/anycu-ax" }
+anycu-input = { path = "crates/anycu-input" }
+anycu-capture = { path = "crates/anycu-capture" }
+anycu-engine = { path = "crates/anycu-engine" }
+anycu-policy = { path = "crates/anycu-policy" }
+anycu-protocol = { path = "crates/anycu-protocol" }
+anycu-runtime = { path = "crates/anycu-runtime" }
+serde = { version = "1", features = ["derive"] }
+# (float_roundtrip: a number read and written again stays the same one.)
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString", "NSEnumerator"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSWorkspace", "NSRunningApplication"] }
+
+# `cargo fuzz` sets it (`fuzz/`).
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+debug = "line-tables-only"

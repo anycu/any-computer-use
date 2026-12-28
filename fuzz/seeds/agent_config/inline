@@ -1,0 +1,2 @@
+c[mcp_servers]
+anycu = { command = "/b", args = [] }

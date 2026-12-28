@@ -1,0 +1,31 @@
+[package]
+name = "anycu-spike"
+description = "Dev and test CLI: proves AX reads, background input and the no-steal guarantee"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "anycu-spike"
+path = "src/main.rs"
+
+[dependencies]
+anycu-ax.workspace = true
+anycu-sys.workspace = true
+anycu-input.workspace = true
+anycu-capture.workspace = true
+objc2.workspace = true
+objc2-foundation.workspace = true
+objc2-app-kit.workspace = true
+
+[lints]
+workspace = true

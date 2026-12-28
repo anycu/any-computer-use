@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "AnyCU",
+  "version": "0.1.0",
+  "description": "Keeps your agents' pages in an AnyCU tab group in this Chrome. Needs the AnyCU app.",
+  "homepage_url": "https://github.com/anycu/any-computer-use",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu1GKSyGQdfiyR46IVwyRWsL30sb9D04qAu/Ad+zZstzAA/nlWSyVqkFE62Re0nVZMZ9F8slKAxNzc82wunqP+2yR8mqBAUG3uy+mLk7c6u0jg+z1mk4TeZBdtPG8EtG71DhQIx+9hGYefbpgCiiSKDEO9vaVJFm/nXG9C9Z7nU6AZZ9P7+cCo72+ASrtcFNIUfngA0dCbUMLF/UbVdHGL0iz2NsptNf7r5/rEFWE19TvYrZ4CxPzBo1eECCPVv8SDgLwQXe650Y5Rj0AIOaOUnuPwBp7zld8FX9Vf6UyXIxLgSqHny0hola1T2jjuhhjDB+S+nULkLewN2fGh6gpwwIDAQAB",
+  "minimum_chrome_version": "125",
+  "permissions": [
+    "tabs",
+    "tabGroups",
+    "nativeMessaging",
+    "alarms",
+    "debugger",
+    "webNavigation"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "action": {
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png",
+      "48": "icon-48.png",
+      "128": "icon-128.png"
+    },
+    "default_title": "AnyCU"
+  }
+}

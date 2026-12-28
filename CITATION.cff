@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use AnyCU in your work, please cite it with this information."
+type: software
+title: AnyCU
+abstract: >-
+  AnyCU lets Claude Code, Codex and any other agent use the apps on your Mac, in the background,
+  with a cursor of their own, while you keep working. Free and open source.
+authors:
+  - given-names: Vansh
+    alias: vanzsh
+    website: "https://github.com/vanzsh"
+repository-code: "https://github.com/anycu/any-computer-use"
+license: MIT
+keywords:
+  - computer use
+  - AI agents
+  - Model Context Protocol
+  - macOS
+  - accessibility

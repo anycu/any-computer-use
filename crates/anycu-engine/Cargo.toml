@@ -1,0 +1,26 @@
+[package]
+name = "anycu-engine"
+description = "Background computer use for macOS: app-scoped tools (list_apps, get_app_state, click, type…) with no cursor or focus theft"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+anycu-sys.workspace = true
+anycu-ax.workspace = true
+anycu-input.workspace = true
+anycu-capture.workspace = true
+objc2.workspace = true
+objc2-foundation = { workspace = true, features = ["NSBundle", "NSData", "NSURL"] }
+objc2-app-kit = { workspace = true, features = ["NSPasteboard", "NSPasteboardItem"] }
+serde = { version = "1", features = ["derive"] }
+libc = "0.2"
+
+[lints]
+workspace = true

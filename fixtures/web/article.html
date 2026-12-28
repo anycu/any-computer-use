@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Article</title>
+<style>body { font: 16px/1.5 -apple-system, system-ui, sans-serif; margin: 40px; max-width: 720px; }</style>
+</head>
+<body>
+  <h1>A history of the harbour</h1>
+  <p id="status" role="status">article status: loading</p>
+  <main id="text"></main>
+  <h2>Write to the editors</h2>
+  <form id="form">
+    <label>Your name <input id="name"></label>
+    <label>Correction <textarea id="fix"></textarea></label>
+    <label><input type="checkbox"> Reply by mail</label>
+    <button>Send correction</button>
+  </form>
+  <script>
+    // About 60,000 characters of prose, the same on every load: 12 sections of 5 paragraphs. Every paragraph but a
+    // section's last has two links in it, as an encyclopedia's do; the last is one long run of text.
+    const nouns = ['harbour', 'pilot', 'ledger', 'warehouse', 'tide', 'council', 'ferry', 'lantern', 'merchant', 'quay', 'archive', 'storm'];
+    const verbs = ['recorded', 'rebuilt', 'measured', 'abandoned', 'repaired', 'described', 'surveyed', 'moved'];
+    let n = 0;
+    const pick = (l, k) => l[(n * k + (n >> 3)) % l.length];
+    const sentence = () => { n++; return `In ${1700 + n % 250} the ${pick(nouns, 5)} was ${pick(verbs, 3)} beside the old ${pick(nouns, 7)}, and nobody in the ${pick(nouns, 11)} office wrote down why. `; };
+    const prose = chars => { let t = ''; while (t.length < chars) t += sentence(); return t; };
+    const main = document.getElementById('text');
+    for (let s = 1; s <= 12; s++) {
+      const h = document.createElement('h2'); h.textContent = `Section ${s}: the ${nouns[s - 1]}`; main.append(h);
+      for (let p = 1; p <= 5; p++) {
+        const el = document.createElement('p');
+        if (p === 5) el.append(prose(900) + (s === 7 ? 'The heron keeper of Marrow Lane signed the last page in green ink. ' : '') + sentence());
+        else for (let l = 1; l <= 3; l++) {
+          el.append(prose(l === 1 ? 420 : 230));
+          if (l < 3) { const a = document.createElement('a'); a.href = `page2.html?s${s}p${p}l${l}`; a.textContent = `Source ${s}.${p}.${l}`; el.append(a, ' '); }
+        }
+        main.append(el);
+      }
+    }
+    document.getElementById('form').onsubmit = e => { e.preventDefault(); document.getElementById('status').textContent = 'article status: sent'; };
+    document.getElementById('status').textContent = `article status: ready, ${main.textContent.length} characters`;
+  </script>
+</body>
+</html>

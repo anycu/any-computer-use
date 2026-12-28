@@ -1,0 +1,119 @@
+# AnyCU at work on GitHub's own Macs, with nobody at the screen: the end-to-end suites in TextEdit, Calculator, Finder, Chrome and
+# Electron, on both versions of macOS it supports. Started by hand it also records tests/demo/record.py, the film on the website.
+name: real-apps
+on:
+  push:
+    branches: [main, "ci/real-apps*"]
+    paths: ["app/**", "crates/**", "fixtures/**", "tests/ci/**", "tests/demo/**", "tests/e2e/**", "Cargo.*", "rust-toolchain.toml", ".github/workflows/real-apps.yml"]
+  pull_request:
+    paths: ["app/**", "crates/**", "fixtures/**", "tests/ci/**", "tests/demo/**", "tests/e2e/**", "Cargo.*", "rust-toolchain.toml", ".github/workflows/real-apps.yml"]
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+concurrency:
+  group: real-apps-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - name: Build the dev app, signed with an identity made for this run
+        run: |
+          keychain="$RUNNER_TEMP/test-signing.keychain-db"
+          id="$(scripts/signing-keychain.sh "$keychain")"
+          security list-keychains -d user -s "$keychain" ~/Library/Keychains/login.keychain-db
+          ANYCU_SIGN_ID="$id" ANYCU_SIGN_KEYCHAIN="$keychain" scripts/build-app.sh
+          security delete-keychain "$keychain"
+          tar -C dist -czf AnyCU.tgz AnyCU.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: app, path: AnyCU.tgz, retention-days: 3, if-no-files-found: error }
+
+  suites:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+        suites: ["engine finder faults windows keyroute", "chrome unseen tabs", "session electron"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: app }
+      - name: Give AnyCU its two permissions and this Mac a screen
+        run: tests/ci/mac.sh AnyCU.tgz
+      - name: The suites
+        env:
+          SUITES: ${{ matrix.suites }}
+        run: |
+          source scripts/dev-env.sh
+          mkdir -p "$ANYCU_DEV_SCRATCH/parity"
+          ln -s "/Applications/Google Chrome for Testing.app" "$ANYCU_DEV_SCRATCH/parity/"
+          # The person's app, in front the whole time: what an agent does has to leave it there.
+          open -a Dictionary
+          sleep 4
+          lsappinfo info -only name "$(lsappinfo front)" | grep Dictionary
+          read -ra suites <<< "$SUITES"
+          set -o pipefail
+          rc=0
+          CHECK_IDLE_SECS=0 CHECK_IDLE_WAIT=60 scripts/check.sh "${suites[@]}" | tee "$RUNNER_TEMP/check.out" || rc=$?
+          # 3: all that ran passed and something was skipped. One skip is expected on these Macs and passes, named on the
+          # run's page: the check that needs the agent's app in front, where the person's stays. Any other skip fails.
+          if [ "$rc" -eq 3 ] && ! grep -Eq '^[a-z-]+ +SKIP ' "$RUNNER_TEMP/check.out" &&
+             ! grep -h '^SKIP' "$TMPDIR"/us-check*/*.log | grep -qv '^SKIP Calculator in front (the agent.s window): the preview hides'; then
+            echo "::warning title=Skipped check::$(grep -h '^SKIP' "$TMPDIR"/us-check*/*.log | cut -c1-300 | paste -sd';' -)"
+            rc=0
+          fi
+          exit "$rc"
+      - name: What failed
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          screencapture -x "$RUNNER_TEMP/logs/screen.png" || true
+          cp -R "$TMPDIR"/us-check* "$RUNNER_TEMP/logs/" || true
+          for d in "$TMPDIR"/us-e2e-* "$TMPDIR"/us-rel-*; do [ -f "$d/headless.log" ] && cp "$d/headless.log" "$RUNNER_TEMP/logs/$(basename "$d").log"; done
+          cat "$RUNNER_TEMP"/logs/us-check*/*.log | grep -E '^(FAIL|SKIP)' | cut -c1-600 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with: { name: "logs-${{ matrix.os }}-${{ strategy.job-index }}", path: "${{ runner.temp }}/logs", retention-days: 7 }
+
+  film:
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: app }
+      - name: Give AnyCU its two permissions and this Mac a screen
+        run: tests/ci/mac.sh AnyCU.tgz
+      - name: The film
+        timeout-minutes: 4
+        run: |
+          # The person types their own words, not what macOS would make of them.
+          for off in SpellingCorrection Capitalization PeriodSubstitution QuoteSubstitution TextCompletion InlinePrediction; do defaults write -g "NSAutomatic${off}Enabled" -bool false; done
+          defaults write com.apple.TextEdit CheckSpellingWhileTyping -bool false
+          source scripts/dev-env.sh
+          mkdir -p "$RUNNER_TEMP/film"
+          # (macOS's own Python: its signature is Apple's, so AnyCU's cards name the agents and not a file.)
+          /usr/bin/python3 tests/demo/record.py "$RUNNER_TEMP/film/anycu-real.mov"
+      - if: always()
+        run: screencapture -x "$RUNNER_TEMP/film/end.png"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: film, path: "${{ runner.temp }}/film", retention-days: 7 }

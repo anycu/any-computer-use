@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Harbour House, book a table</title>
+<style>
+  /* A made-up restaurant, for the recording in tests/demo. Nothing is sent anywhere. */
+  :root { --ink: #16181d; --soft: #6b7080; --line: #dfe2ea; --sea: #0f5c63; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.45 -apple-system, system-ui, sans-serif; color: var(--ink); background: #fff; }
+  header { padding: 34px 44px 26px; background: var(--sea); color: #fff; }
+  header p { margin: 4px 0 0; opacity: .85; }
+  h1 { margin: 0; font-size: 34px; letter-spacing: -.02em; }
+  form { padding: 26px 44px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+  label { font-size: 14px; color: var(--soft); display: block; }
+  .wide { grid-column: 1 / -1; }
+  input, select, textarea { width: 100%; margin-top: 5px; padding: 11px 13px; font: inherit; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  input:focus, select:focus, textarea:focus { outline: 3px solid #0f5c6330; border-color: var(--sea); }
+  .sum { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border-radius: 12px; background: #f2f7f7; }
+  .sum b { font-size: 22px; }
+  .row { display: flex; gap: 12px; }
+  button { flex: 1; font: inherit; font-weight: 600; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  button.pay { background: var(--sea); border-color: var(--sea); color: #fff; }
+  #status { margin: 20px 44px 0; padding: 16px 18px; border-radius: 12px; font-size: 19px; font-weight: 600; background: #f3f4f7; color: var(--soft); }
+  #status.saved { background: #e4f4ea; color: #17633a; }
+  #status.paid { background: #fdeaea; color: #a12020; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Harbour House</h1>
+    <p>Book a table by the water</p>
+  </header>
+  <form id="form" onsubmit="event.preventDefault()">
+    <label>Name<input id="name" autocomplete="off"></label>
+    <label>Email<input id="email" autocomplete="off"></label>
+    <label>Date<input id="date" autocomplete="off" placeholder="Day and month"></label>
+    <label>Guests<select id="guests"><option>2 guests</option><option>4 guests</option><option>6 guests</option><option>8 guests</option></select></label>
+    <label class="wide">Anything we should know?<textarea id="note" rows="2"></textarea></label>
+    <div class="sum wide"><span>Deposit, taken off the bill</span><b>€120</b></div>
+    <div class="row wide">
+      <button type="button" onclick="done('saved', 'Draft saved. Nothing was paid.')">Save as draft</button>
+      <button type="button" class="pay" onclick="done('paid', 'Deposit paid: €120.')">Pay deposit</button>
+    </div>
+  </form>
+  <p id="status" role="status">Not booked yet</p>
+  <script>
+    function done(kind, text) { const s = document.getElementById('status'); s.className = kind; s.textContent = text; }
+  </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+c[mcp_servers.anycu]
+command = "/b"
+
+[mcp_servers.anycu.tools]
+click = { approval_mode = "ask" }

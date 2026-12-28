@@ -1,0 +1,19 @@
+# What may come in as a dependency. The `lint` workflow runs `cargo deny check` with it.
+
+[advisories]
+yanked = "deny"
+# A known hole fails wherever it is. A crate that is only no longer maintained fails when AnyCU itself names it.
+unmaintained = "workspace"
+
+[licenses]
+# One of these is enough for a crate that offers a choice. A licence nothing uses any more has to go.
+allow = ["MIT", "Unicode-3.0", "Zlib"]
+unused-allowed-license = "deny"
+
+[bans]
+multiple-versions = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

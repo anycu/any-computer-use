@@ -1,0 +1,4 @@
+c[mcp_servers.anycu]
+command = "/b"
+tools.click.approval_mode = "ask"
+env_vars = ["A"]

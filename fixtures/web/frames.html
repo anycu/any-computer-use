@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Frames</title>
+<style>body { font: 16px -apple-system, system-ui, sans-serif; margin: 20px; } iframe { width: 420px; height: 200px; border: 2px solid #888; display: block; margin: 12px 0; }</style>
+</head>
+<body>
+  <h1>Bench Frames</h1>
+  <p id="status" role="status">frames status: ready</p>
+  <button id="top" onclick="document.getElementById('status').textContent = 'frames status: page button'">Page button</button>
+  <!-- A frame from another site (localhost, not 127.0.0.1) is a separate process in Chrome. -->
+  <button onclick="otherFrame.focus()">Focus the other frame</button>
+  <iframe id="other" title="other site frame"></iframe>
+  <iframe id="same" title="same site frame" src="page2.html"></iframe>
+  <script>
+  // ?host= picks the other site; ?shadow=1 moves its frame into an open shadow root.
+  const q = new URLSearchParams(location.search), otherFrame = document.getElementById('other');
+  otherFrame.src = location.href.split('?')[0].replace(location.hostname, q.get('host') || 'localhost').replace('frames.html', 'framed.html');
+  if (q.get('shadow')) document.body.append(document.createElement('div')), document.body.lastChild.attachShadow({ mode: 'open' }).append(otherFrame);
+</script>
+</body>
+</html>

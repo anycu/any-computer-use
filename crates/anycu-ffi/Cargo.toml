@@ -1,0 +1,31 @@
+[package]
+name = "anycu-ffi"
+description = "C interface embedding AnyCU's Rust core in the SwiftUI app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+anycu-runtime.workspace = true
+anycu-protocol.workspace = true
+anycu-sys.workspace = true
+anycu-spike = { path = "../anycu-spike", optional = true }
+serde_json.workspace = true
+
+[features]
+# Dev/test builds only: the `--cli` dev tool and ANYCU_AUTO_APPROVE for headless
+# tests. Both use the app's permissions without its rules, so release builds (the
+# installed app) leave them out.
+dev = ["dep:anycu-spike"]
+
+[lints]
+workspace = true

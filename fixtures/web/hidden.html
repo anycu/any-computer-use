@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Bench Hidden</title>
+  <!-- A page for a browser window that isn't showing (the person is in a full-screen app, or on another desktop).
+       Chromium stops drawing such a page and reports no change of it to Accessibility until it is asked to act.
+       The page reports every event it gets to the bench server at once (GET /log?…, which lands in server.log),
+       what "Notes" holds after each input, and once a second where it is scrolled to, whether it counts as visible and its tick: so a test can tell
+       that a request changed nothing here. It starts scrolled down and to the right, with the focus in "Notes",
+       and holds two frames (hidden-frame.html): one of this site, one of another site (localhost for 127.0.0.1). -->
+  <style>
+    body { font: 16px system-ui, sans-serif; margin: 24px; }
+    textarea, input { font: inherit; }
+  </style>
+</head>
+<body>
+  <h1>Bench Hidden</h1>
+  <p><label>Top field <input id="top" aria-label="Top field"></label></p>
+  <div style="height: 1300px"></div>
+  <p><label>Ticker <textarea id="ticker" aria-label="Ticker" readonly rows="1"></textarea></label></p>
+  <p><label>Notes <textarea id="notes" aria-label="Notes" rows="2"></textarea></label></p>
+  <p><button id="go">Count</button> <span id="count">count 0</span></p>
+  <div style="height: 900px; width: 3000px"></div>
+  <p>A frame of this site and one of another site (another process of the browser):</p>
+  <iframe id="same" title="Same frame" src="hidden-frame.html?name=Same" width="400" height="120"></iframe>
+  <iframe id="cross" title="Cross frame" width="400" height="120"></iframe>
+  <div style="height: 1500px"></div>
+  <script>
+    const $ = id => document.getElementById(id);
+    function log(what, value) {
+      fetch('/log?' + new URLSearchParams({ what, value: String(value) }), { cache: 'no-store' }).catch(() => {});
+    }
+    let tick = 0, clicks = 0;
+    setInterval(() => { tick++; $('ticker').value = 'tick ' + tick; }, 250);
+    const active = () => navigator.userActivation.isActive ? 'active now' : navigator.userActivation.hasBeenActive ? 'was active' : 'never active';
+    setInterval(() => log('beat', Math.round(scrollX) + ',' + Math.round(scrollY) + ' ' + document.visibilityState + ' tick ' + tick + ' ' + active()), 1000);
+    $('cross').src = 'http://localhost:' + location.port + '/hidden-frame.html?name=Cross';
+    const name = e => e.target === window ? 'window' : e.target === document ? 'document' : (e.target.id || e.target.nodeName);
+    addEventListener('scroll', () => log('ev.scroll', Math.round(scrollX) + ',' + Math.round(scrollY)), { passive: true });
+    for (const ev of ['focus', 'blur'])
+      addEventListener(ev, e => log('ev.' + ev, name(e)), true);
+    for (const ev of ['click', 'mousedown', 'mouseup', 'contextmenu', 'keydown', 'input', 'change', 'select'])
+      document.addEventListener(ev, e => log('ev.' + ev, name(e)), true);
+    $('notes').addEventListener('input', () => log('notes.value', $('notes').value));
+    document.addEventListener('selectionchange', () => log('ev.selectionchange', 1));
+    document.addEventListener('visibilitychange', () => log('ev.visibility', document.visibilityState));
+    $('go').addEventListener('click', () => { clicks++; $('count').textContent = 'count ' + clicks; });
+    addEventListener('load', () => { scrollTo(200, 1250); $('notes').focus(); log('load', 1); });
+  </script>
+</body>
+</html>

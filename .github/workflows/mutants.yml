@@ -1,0 +1,45 @@
+# Would the tests notice if a safety rule broke? cargo-mutants changes the code of anycu-policy in many small ways, one at
+# a time, and runs that crate's tests on each; it fails when none of them notices a change. On a pull request it changes
+# only the lines the request changed. Nothing is left out today; a change that can't matter would go, with its reason, into
+# `exclude_re` of a .cargo/mutants.toml (there is none yet), as narrow as it can be.
+# By hand: cargo install cargo-mutants --locked --version 27.1.0, then cargo mutants -p anycu-policy.
+name: mutants
+on:
+  pull_request:
+    paths: ["crates/anycu-policy/**", ".cargo/mutants.toml", ".github/workflows/mutants.yml"]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+concurrency:
+  group: mutants-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  policy:
+    # (anycu-policy is pure logic without macOS code, so the cheaper Linux machine does.)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          # A pull request is checked out merged: its first parent is the branch it goes into.
+          fetch-depth: 2
+      # Installs the version rust-toolchain.toml pins.
+      - run: rustup toolchain install
+      - run: cargo install cargo-mutants --locked --version 27.1.0
+      - name: The changed lines
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff HEAD^1 HEAD > "$RUNNER_TEMP/changes.diff"
+          cargo mutants -p anycu-policy --in-diff "$RUNNER_TEMP/changes.diff" -j 2 --no-shuffle
+      - name: The whole crate
+        if: github.event_name != 'pull_request'
+        run: cargo mutants -p anycu-policy -j 2 --no-shuffle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutants
+          path: mutants.out
+          if-no-files-found: ignore

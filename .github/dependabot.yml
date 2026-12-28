@@ -1,0 +1,23 @@
+version: 2
+updates:
+  # The cooldown: a hijacked release is mostly found within days. Security updates don't wait for it.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+  # The fuzz targets are a workspace of their own, with a lock file of their own.
+  - package-ecosystem: cargo
+    directory: /fuzz
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+  # The workflows pin actions to commits; this keeps the pins current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Uploads</title>
+<style>body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; } input, button { font-size: 18px; margin: 10px 0; }</style>
+</head>
+<body>
+  <h1>Bench Uploads</h1>
+  <!-- Nothing is uploaded: the pages only read the chosen files' names. -->
+  <p id="many-status" role="status">many status: no files</p>
+  <label for="many">Many files</label>
+  <input type="file" id="many" multiple>
+  <p id="hidden-status" role="status">hidden status: no files</p>
+  <input type="file" id="hidden" multiple style="display:none">
+  <button onclick="document.getElementById('hidden').click()">Attach from here</button>
+  <button onclick="">Plain button</button>
+  <p id="single-status" role="status">single status: no file</p>
+  <label for="single">One file</label>
+  <input type="file" id="single">
+  <script>
+    for (const id of ['many', 'hidden', 'single']) {
+      document.getElementById(id).addEventListener('change', e => {
+        const names = [...e.target.files].map(f => f.name).join(', ');
+        document.getElementById(id + '-status').textContent = id + ' status: ' + (names ? 'chosen ' + names : 'cancelled');
+      });
+    }
+  </script>
+</body>
+</html>

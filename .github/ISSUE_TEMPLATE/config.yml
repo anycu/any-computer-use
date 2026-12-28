@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/anycu/any-computer-use/security/advisories/new
+    about: For anything that lets an agent or program get past AnyCU's rules. Please don't open a public issue.
+  - name: Ask a question
+    url: https://github.com/anycu/any-computer-use/discussions
+    about: Setup help and questions go to Discussions.

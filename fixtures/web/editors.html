@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Editors</title>
+<!-- Plain text areas next to rich editors: what tells them apart in Accessibility (coexist spike). -->
+<textarea aria-label="plain empty"></textarea>
+<textarea aria-label="plain filled">one
+two</textarea>
+<div contenteditable="true" aria-label="rich empty" style="border:1px solid;min-height:20px"></div>
+<div contenteditable="true" aria-label="rich filled" style="border:1px solid"><p>one</p><p>two</p></div>
+<div contenteditable="true" role="textbox" aria-multiline="true" aria-label="mail empty" style="border:1px solid;min-height:20px"></div>
+<div contenteditable="true" role="textbox" aria-multiline="true" aria-invalid="false" aria-required="true" accesskey="m" aria-label="mail marked" style="border:1px solid;min-height:20px"></div>
+<div contenteditable="plaintext-only" aria-label="plaintext only" style="border:1px solid;min-height:20px"></div>
+<div contenteditable="true" role="textbox" aria-multiline="true" aria-label="mail br" style="border:1px solid;min-height:20px"><br></div>
+<!-- Text areas a page's script controls: the first writes its own state back on every input event (the same
+     text), the second changes what was put in. -->
+<textarea aria-label="controlled">one
+two</textarea>
+<textarea aria-label="masked">one
+two</textarea>
+<!-- What the latest input event was and where it left the caret (character offsets in a text area). -->
+<p id="events" role="status">events: none</p>
+<script>
+  let n = 0;
+  document.addEventListener('input', e => {
+    const f = e.target, name = f.getAttribute('aria-label');
+    if (name === 'controlled') { const v = f.value; f.value = v; }
+    if (name === 'masked') f.value = f.value.toUpperCase();
+    n++;
+    const caret = 'selectionStart' in f ? f.selectionStart + '-' + f.selectionEnd
+      : getSelection().anchorOffset + '-' + getSelection().focusOffset + ' in ' + JSON.stringify(getSelection().anchorNode.textContent);
+    document.getElementById('events').textContent =
+      'events: ' + n + ' ' + name + ' ' + e.inputType + ' trusted=' + e.isTrusted + ' caret=' + caret;
+  });
+</script>

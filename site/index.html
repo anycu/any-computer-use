@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AnyCU. Computer use for any agent.</title>
+<meta name="description" content="AnyCU lets Claude Code, Codex and any other agent use the apps on your Mac, in the background, while you keep working. Free and open source.">
+<link rel="canonical" href="https://anycu.github.io/any-computer-use/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AnyCU">
+<meta property="og:title" content="AnyCU. Computer use for any agent.">
+<meta property="og:description" content="AnyCU lets Claude Code, Codex and any other agent use the apps on your Mac, in the background, while you keep working. Free and open source.">
+<meta property="og:url" content="https://anycu.github.io/any-computer-use/">
+<meta property="og:image" content="https://anycu.github.io/any-computer-use/assets/og.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="AnyCU. Computer use for any agent.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F6F6F8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='226 226 572 572'%3E%3Cpath fill='%233D5AFE' d='M636.9 608.8 L566.7 730.4 C549.2 760.6 510.6 771.0 480.5 753.5 C470.9 748.0 462.9 740.0 457.4 730.4 L336.9 521.9 C319.5 491.7 329.9 453.1 360.0 435.7 C374.3 427.5 391.1 425.1 407.1 429.1 L487.0 449.3 C503.4 453.5 520.6 453.5 537.0 449.3 L617.0 429.1 C650.7 420.6 685.1 441.1 693.6 474.9 C697.6 490.8 695.3 507.7 687.1 521.9 Z M563.1 313.1 C563.1 341.2 540.2 364.1 512.0 364.1 C483.8 364.1 461.0 341.2 461.0 313.1 C461.0 284.9 483.8 262.0 512.0 262.0 C540.2 262.0 563.1 284.9 563.1 313.1 Z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "AnyCU",
+ "description": "AnyCU lets Claude Code, Codex and any other agent use the apps on your Mac, in the background, while you keep working. Free and open source.",
+ "url": "https://anycu.github.io/any-computer-use/",
+ "image": "https://anycu.github.io/any-computer-use/assets/og.jpg",
+ "applicationCategory": "UtilitiesApplication",
+ "operatingSystem": "macOS 26 or later, Apple silicon",
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "USD"
+ },
+ "license": "https://github.com/anycu/any-computer-use/blob/main/LICENSE",
+ "sameAs": "https://github.com/anycu/any-computer-use",
+ "author": {
+  "@type": "Person",
+  "name": "Vansh",
+  "url": "https://github.com/vanzsh"
+ }
+}
+</script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "Does AnyCU move my mouse or take over my screen?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "AnyCU never moves your mouse pointer. Agents work in the background with a cursor of their own, and the window in front stays in front. If an agent needs the keyboard in the app you are using, AnyCU waits until you pause typing and then gives it back."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How is it different from the computer use built into ChatGPT, Codex or Claude?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "They have computer use of their own, for their own assistant. AnyCU is a separate, open-source layer that any agent can use through MCP. Every agent connected to it gets the same tools, under the same rules and the same Stop all shortcut."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is it safe to give AnyCU these permissions?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "They let AnyCU read and control the apps on your Mac, so it is a real decision. AnyCU asks before what can't be undone, never types passwords, hides terminals and password managers from agents, and logs every action on the Mac. It is not a sandbox, and Apple has not checked it. The source code is public, and every release can be verified."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Can an agent see my passwords?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "AnyCU never gives an agent what is in a password field and never types into one. It covers password fields in the pictures agents get, and hides password managers and Keychain from them. It can't recognise a password shown as ordinary text, for example in a note."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does AnyCU send my data anywhere?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "AnyCU has no account, no analytics and no server. Its only request of its own is the daily update check to GitHub, which can be turned off. What an agent reads through AnyCU goes to that agent's model provider, such as Anthropic or OpenAI."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is it free?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. AnyCU is free and open source under the MIT licence, with no paid version. The agent you use with it may cost money."
+   }
+  }
+ ]
+}
+</script>
+<script src="assets/desk.js" defer></script>
+</head>
+<body>
+<header class="top wrap">
+<a class="name" href="index.html"><svg viewBox="324 256 376 512" aria-hidden="true"><path fill="currentColor" d="M636.9 608.8 L566.7 730.4 C549.2 760.6 510.6 771.0 480.5 753.5 C470.9 748.0 462.9 740.0 457.4 730.4 L336.9 521.9 C319.5 491.7 329.9 453.1 360.0 435.7 C374.3 427.5 391.1 425.1 407.1 429.1 L487.0 449.3 C503.4 453.5 520.6 453.5 537.0 449.3 L617.0 429.1 C650.7 420.6 685.1 441.1 693.6 474.9 C697.6 490.8 695.3 507.7 687.1 521.9 Z M563.1 313.1 C563.1 341.2 540.2 364.1 512.0 364.1 C483.8 364.1 461.0 341.2 461.0 313.1 C461.0 284.9 483.8 262.0 512.0 262.0 C540.2 262.0 563.1 284.9 563.1 313.1 Z"/></svg>AnyCU</a>
+<nav aria-label="Main"><a class="wide" href="index.html#asks">What it asks</a><a class="wide" href="index.html#limits">Limits</a><a href="index.html#questions">Questions</a><a href="https://github.com/anycu/any-computer-use">GitHub</a></nav>
+</header>
+<main>
+<div class="hero wrap">
+<h1 class="big">Give your agent a cursor.</h1>
+<div class="hero-row"><p class="lead">AnyCU lets Claude Code, Codex and any other agent use the apps on your Mac, in the background, while you keep working. Free and open source.</p>
+<div class="install">
+<div class="tabs" role="tablist" aria-label="Ways to install"><button type="button" role="tab">Command</button><button type="button" role="tab">Ask your agent</button></div>
+<div class="panel"><code>curl -fsSL https://raw.githubusercontent.com/anycu/any-computer-use/main/install.sh | sh</code><button type="button" class="copy">Copy</button></div>
+<div class="panel"><p class="say">Install AnyCU on this Mac for me. Read https://raw.githubusercontent.com/anycu/any-computer-use/main/install.sh first and tell me what it does, then run it. When its window opens, I will allow the two permissions myself.</p><button type="button" class="copy">Copy</button></div>
+<p class="small">macOS 26 or later, Apple silicon. No account. No analytics.</p>
+</div></div>
+</div>
+
+<div class="desk-part desk-side">
+<p class="hint">This is a drawing of a Mac. The cursor with a name belongs to an agent. The other one is yours.</p>
+<div class="desk" role="group" aria-label="A drawing of a Mac" aria-describedby="desk-text">
+<p class="sr" id="desk-text">You write in a note in front. Beside it, Claude's cursor fills three cells of a spreadsheet, puts the total into a slide, then opens a shop page and wants to place an order. Codex's cursor moves nine files into three folders. They work while you type. Before the order a card asks you, and you decide.</p>
+<div class="stage">
+<div class="menubar" aria-hidden="true"><b>Report</b><span>File</span><span>Edit</span><span>View</span><span class="right"><svg viewBox="324 256 376 512" aria-hidden="true"><path fill="currentColor" d="M636.9 608.8 L566.7 730.4 C549.2 760.6 510.6 771.0 480.5 753.5 C470.9 748.0 462.9 740.0 457.4 730.4 L336.9 521.9 C319.5 491.7 329.9 453.1 360.0 435.7 C374.3 427.5 391.1 425.1 407.1 429.1 L487.0 449.3 C503.4 453.5 520.6 453.5 537.0 449.3 L617.0 429.1 C650.7 420.6 685.1 441.1 693.6 474.9 C697.6 490.8 695.3 507.7 687.1 521.9 Z M563.1 313.1 C563.1 341.2 540.2 364.1 512.0 364.1 C483.8 364.1 461.0 341.2 461.0 313.1 C461.0 284.9 483.8 262.0 512.0 262.0 C540.2 262.0 563.1 284.9 563.1 313.1 Z"/></svg></span></div>
+<div class="win slides" aria-hidden="true"><div class="bar">Offsite slides</div><div class="slide"><h3>This year’s offsite</h3><div class="bars"><div>3,900<i style="--h:121px"></i><span>Last year</span></div><div><b class="now-text"></b><i class="now" style="--h:3px"></i><span>This year</span></div></div></div></div>
+<div class="win budget" aria-hidden="true"><div class="bar">Budget</div><table><tr><td>Venue</td><td>1,200</td></tr><tr><td>Travel</td><td data-put="860"></td></tr><tr><td>Rooms</td><td data-put="1440"></td></tr><tr><td>Food</td><td data-put="620"></td></tr><tr><td>Total</td><td class="total">1,200</td></tr></table></div>
+<div class="win files" aria-hidden="true"><div class="bar">Downloads</div><div class="grid"><div class="item" data-name="Invoices" data-n="0"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#9AA3B5" d="M2 10q0-3 3-3h9q1.500 0 2.500 1.300L18.500 11H35q3 0 3 3v17q0 3-3 3H5q-3 0-3-3Z"/><path fill="#B9C0CE" d="M2 17q0-2 2-2h32q2 0 2 2v14q0 3-3 3H5q-3 0-3-3Z"/></svg><span>Invoices</span><small>Empty</small></div><div class="item" data-name="Photos" data-n="0"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#9AA3B5" d="M2 10q0-3 3-3h9q1.500 0 2.500 1.300L18.500 11H35q3 0 3 3v17q0 3-3 3H5q-3 0-3-3Z"/><path fill="#B9C0CE" d="M2 17q0-2 2-2h32q2 0 2 2v14q0 3-3 3H5q-3 0-3-3Z"/></svg><span>Photos</span><small>Empty</small></div><div class="item" data-name="Talks" data-n="0"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#9AA3B5" d="M2 10q0-3 3-3h9q1.500 0 2.500 1.300L18.500 11H35q3 0 3 3v17q0 3-3 3H5q-3 0-3-3Z"/><path fill="#B9C0CE" d="M2 17q0-2 2-2h32q2 0 2 2v14q0 3-3 3H5q-3 0-3-3Z"/></svg><span>Talks</span><small>Empty</small></div><div class="item" data-to="Invoices"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#fff" stroke="#BFBFC9" d="M8.5 3.5h15l8 8v25h-23Z"/><path fill="#DFDFE5" stroke="#BFBFC9" d="M23.5 3.5v8h8Z"/><path stroke="#A5A5B1" stroke-width="2" d="M13 18h14M13 23h14M13 28h9"/></svg><span>Hotel.pdf</span></div><div class="item" data-to="Photos"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#fff" stroke="#BFBFC9" d="M8.5 3.5h15l8 8v25h-23Z"/><path fill="#DFDFE5" stroke="#BFBFC9" d="M23.5 3.5v8h8Z"/><path fill="#A5A5B1" d="M12.500 30l5.500-9 4 5.500 2.500-3 3.500 6.500Z"/><circle cx="24.500" cy="18.500" r="2" fill="#A5A5B1"/></svg><span>Lake.jpg</span></div><div class="item" data-to="Talks"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#fff" stroke="#BFBFC9" d="M8.5 3.5h15l8 8v25h-23Z"/><path fill="#DFDFE5" stroke="#BFBFC9" d="M23.5 3.5v8h8Z"/><path fill="#A5A5B1" d="M13 17h14v10H13ZM19.300 27h1.400v5h-1.400Z"/></svg><span>Intro.key</span></div><div class="item" data-to="Invoices"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#fff" stroke="#BFBFC9" d="M8.5 3.5h15l8 8v25h-23Z"/><path fill="#DFDFE5" stroke="#BFBFC9" d="M23.5 3.5v8h8Z"/><path stroke="#A5A5B1" stroke-width="2" d="M13 18h14M13 23h14M13 28h9"/></svg><span>Train.pdf</span></div><div class="item" data-to="Photos"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#fff" stroke="#BFBFC9" d="M8.5 3.5h15l8 8v25h-23Z"/><path fill="#DFDFE5" stroke="#BFBFC9" d="M23.5 3.5v8h8Z"/><path fill="#A5A5B1" d="M12.500 30l5.500-9 4 5.500 2.500-3 3.500 6.500Z"/><circle cx="24.500" cy="18.500" r="2" fill="#A5A5B1"/></svg><span>Team.jpg</span></div><div class="item" data-to="Talks"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#fff" stroke="#BFBFC9" d="M8.5 3.5h15l8 8v25h-23Z"/><path fill="#DFDFE5" stroke="#BFBFC9" d="M23.5 3.5v8h8Z"/><path fill="#A5A5B1" d="M13 17h14v10H13ZM19.300 27h1.400v5h-1.400Z"/></svg><span>Plan.key</span></div><div class="item" data-to="Invoices"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#fff" stroke="#BFBFC9" d="M8.5 3.5h15l8 8v25h-23Z"/><path fill="#DFDFE5" stroke="#BFBFC9" d="M23.5 3.5v8h8Z"/><path stroke="#A5A5B1" stroke-width="2" d="M13 18h14M13 23h14M13 28h9"/></svg><span>Lunch.pdf</span></div><div class="item" data-to="Photos"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#fff" stroke="#BFBFC9" d="M8.5 3.5h15l8 8v25h-23Z"/><path fill="#DFDFE5" stroke="#BFBFC9" d="M23.5 3.5v8h8Z"/><path fill="#A5A5B1" d="M12.500 30l5.500-9 4 5.500 2.500-3 3.500 6.500Z"/><circle cx="24.500" cy="18.500" r="2" fill="#A5A5B1"/></svg><span>Pier.jpg</span></div><div class="item" data-to="Talks"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#fff" stroke="#BFBFC9" d="M8.5 3.5h15l8 8v25h-23Z"/><path fill="#DFDFE5" stroke="#BFBFC9" d="M23.5 3.5v8h8Z"/><path fill="#A5A5B1" d="M13 17h14v10H13ZM19.300 27h1.400v5h-1.400Z"/></svg><span>Close.key</span></div><div class="menu" hidden><div class="head">Move to</div><div data-folder="Invoices">Invoices</div><div data-folder="Photos">Photos</div><div data-folder="Talks">Talks</div></div></div></div>
+<div class="win shop closed" aria-hidden="true"><div class="bar">Your order</div><div class="addr">shop.example.com</div><div class="order"><h3>Your order</h3><p><span>Name tags</span><span>12.00</span></p><p><span>Notebooks</span><span>36.00</span></p><p class="sum"><span>Total</span><span>48.00</span></p><span class="buy">Place your order</span><span class="placed" hidden>Order placed (in this drawing).</span></div></div>
+<div class="win report front"><div class="bar" aria-hidden="true">Report</div><textarea aria-label="Report, a note to write in" placeholder="Write something. It's yours." spellcheck="false" autocomplete="off"></textarea><p class="foot">What you type stays on this page.</p></div>
+<div aria-hidden="true"><div class="cursor claude" style="--c:var(--claude)"><i class="ring"></i><svg><g transform="rotate(150) scale(0.06243) translate(-512 -825)"><path class="glow" fill="var(--c)" d="M636.9 608.8 L566.7 730.4 C549.2 760.6 510.6 771.0 480.5 753.5 C470.9 748.0 462.9 740.0 457.4 730.4 L336.9 521.9 C319.5 491.7 329.9 453.1 360.0 435.7 C374.3 427.5 391.1 425.1 407.1 429.1 L487.0 449.3 C503.4 453.5 520.6 453.5 537.0 449.3 L617.0 429.1 C650.7 420.6 685.1 441.1 693.6 474.9 C697.6 490.8 695.3 507.7 687.1 521.9 Z"/><path fill="var(--c)" stroke="#fff" stroke-width="40" stroke-linejoin="round" paint-order="stroke" d="M636.9 608.8 L566.7 730.4 C549.2 760.6 510.6 771.0 480.5 753.5 C470.9 748.0 462.9 740.0 457.4 730.4 L336.9 521.9 C319.5 491.7 329.9 453.1 360.0 435.7 C374.3 427.5 391.1 425.1 407.1 429.1 L487.0 449.3 C503.4 453.5 520.6 453.5 537.0 449.3 L617.0 429.1 C650.7 420.6 685.1 441.1 693.6 474.9 C697.6 490.8 695.3 507.7 687.1 521.9 Z"/></g></svg><span class="tag">Claude</span></div><div class="cursor codex" style="--c:var(--codex)"><i class="ring"></i><svg><g transform="rotate(150) scale(0.06243) translate(-512 -825)"><path class="glow" fill="var(--c)" d="M636.9 608.8 L566.7 730.4 C549.2 760.6 510.6 771.0 480.5 753.5 C470.9 748.0 462.9 740.0 457.4 730.4 L336.9 521.9 C319.5 491.7 329.9 453.1 360.0 435.7 C374.3 427.5 391.1 425.1 407.1 429.1 L487.0 449.3 C503.4 453.5 520.6 453.5 537.0 449.3 L617.0 429.1 C650.7 420.6 685.1 441.1 693.6 474.9 C697.6 490.8 695.3 507.7 687.1 521.9 Z"/><path fill="var(--c)" stroke="#fff" stroke-width="40" stroke-linejoin="round" paint-order="stroke" d="M636.9 608.8 L566.7 730.4 C549.2 760.6 510.6 771.0 480.5 753.5 C470.9 748.0 462.9 740.0 457.4 730.4 L336.9 521.9 C319.5 491.7 329.9 453.1 360.0 435.7 C374.3 427.5 391.1 425.1 407.1 429.1 L487.0 449.3 C503.4 453.5 520.6 453.5 537.0 449.3 L617.0 429.1 C650.7 420.6 685.1 441.1 693.6 474.9 C697.6 490.8 695.3 507.7 687.1 521.9 Z"/></g></svg><span class="tag">Codex</span></div></div>
+<div class="ask card critical glass away" role="group" aria-labelledby="ask-title"><div class="what"><svg viewBox="-1 -1.5 25.3 20.3" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M0 4.1V3.2Q0 0 3.2 0H20.1Q23.3 0 23.3 3.2V4.1ZM0 6.7H23.3V14.1Q23.3 17.3 20.1 17.3H3.2Q0 17.3 0 14.1ZM3.1 11.4V13Q3.1 14.1 4.2 14.1H6.6Q7.7 14.1 7.7 13V11.4Q7.7 10.3 6.6 10.3H4.2Q3.1 10.3 3.1 11.4Z"/></svg><strong id="ask-title">Claude wants to click “Place your order” on shop.example.com</strong><span class="why">This may spend money or place an order.</span></div><div class="answers"><button type="button" class="no">Don't allow</button><button type="button" class="yes">Allow</button></div></div>
+<div class="preview glass" role="group" aria-label="Preview: what the agents do"><div class="title" ><svg style="color:var(--blue)" viewBox="324 256 376 512" aria-hidden="true"><path fill="currentColor" d="M636.9 608.8 L566.7 730.4 C549.2 760.6 510.6 771.0 480.5 753.5 C470.9 748.0 462.9 740.0 457.4 730.4 L336.9 521.9 C319.5 491.7 329.9 453.1 360.0 435.7 C374.3 427.5 391.1 425.1 407.1 429.1 L487.0 449.3 C503.4 453.5 520.6 453.5 537.0 449.3 L617.0 429.1 C650.7 420.6 685.1 441.1 693.6 474.9 C697.6 490.8 695.3 507.7 687.1 521.9 Z M563.1 313.1 C563.1 341.2 540.2 364.1 512.0 364.1 C483.8 364.1 461.0 341.2 461.0 313.1 C461.0 284.9 483.8 262.0 512.0 262.0 C540.2 262.0 563.1 284.9 563.1 313.1 Z"/></svg><span>2 agents ready</span></div><div class="row" data-agent="Claude" data-is="working"><span class="who"><i></i>Claude</span><button type="button" class="hold" aria-label="Pause Claude"><svg viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="M2 1h3v10H2ZM7 1h3v10H7Z"/></svg></button><button type="button" class="stop" aria-label="Stop Claude"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.500" y="1.500" width="9" height="9" rx="1" fill="currentColor"/></svg></button><span class="step">Starting</span></div><div class="row" data-agent="Codex" data-is="working"><span class="who"><i></i>Codex</span><button type="button" class="hold" aria-label="Pause Codex"><svg viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="M2 1h3v10H2ZM7 1h3v10H7Z"/></svg></button><button type="button" class="stop" aria-label="Stop Codex"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.500" y="1.500" width="9" height="9" rx="1" fill="currentColor"/></svg></button><span class="step">Starting</span></div><button type="button" class="all">Stop all <kbd>⌃⌥⌘.</kbd></button></div>
+</div></div>
+<p class="count"><span class="line">Go on, write something. You won’t disturb them.</span><button type="button" class="again" hidden>Play again</button></p>
+<p class="sr say-live" role="status" aria-live="assertive"></p>
+</div>
+
+<!-- The film: put assets/real.mp4 and assets/real.jpg in place, then take the word "hidden" away. -->
+<section id="real" class="real wrap" hidden>
+<h2 class="big">Now the real one.</h2>
+<video controls muted playsinline preload="none" src="assets/real.mp4" poster="assets/real.jpg"></video>
+<p class="quiet">A screen recording, not cut: AnyCU at work on a Mac in GitHub's data centre.</p>
+</section>
+
+<section class="promises wrap">
+<div class="promise"><h2 class="big">In the background.</h2><p>The agent has a cursor of its own. AnyCU sends input to one app, never to the whole Mac, so your pointer doesn't move and your window stays in front. Several agents can work at once.</p></div>
+<div class="promise"><h2 class="big">Any agent, any app.</h2><p>One MCP server, the same for every agent. It works with apps that have a window: native apps, Electron apps and browsers. No app needs a script or a plug-in.</p></div>
+<div class="promise"><h2 class="big">You stay in charge.</h2><p>It asks before an action it recognises as one that can't be undone, and hands sign-ins to you. <kbd>⌃⌥⌘P</kbd> pauses every agent and <kbd>⌃⌥⌘.</kbd> stops every agent, from any app. Every action is logged, only on your Mac.</p></div>
+</section>
+
+<section id="asks" class="wrap">
+<h2 class="big">It asks before what can't be undone.</h2>
+<div class="tones">
+<figure><div class="card glass calm"><div class="what"><svg viewBox="1 0.6 18 18" aria-hidden="true"><g fill="currentColor"><ellipse cx="8.65" cy="5.2" rx="3.25" ry="3.55"/><path d="M2 15.1Q2 16 2.9 16H13.9V14.2Q12.6 13 12.2 10.8Q10.7 10 8.4 10C4.4 10 2 12.7 2 15.1Z"/><path fill-rule="evenodd" d="M15.95 8.2A2.6 2.6 0 0 1 17.1 13.1V13.7L17.75 14.5L17 15.4V16L17.45 16.6L16 18.1L14.9 17.2V13.1A2.6 2.6 0 0 1 15.95 8.2ZM15.95 9.1A.9.9 0 1 0 15.95 10.9A.9.9 0 1 0 15.95 9.1Z"/></g></svg><strong>Let Gemini CLI use AnyCU?</strong><span class="why">A new program. You are asked once.</span></div><div class="answers"><span>Don't allow</span><span>Allow</span></div></div><figcaption><b>Calm.</b> Nothing is at stake yet.</figcaption></figure>
+<figure><div class="card glass caution"><div class="what"><svg viewBox="-9 -8.6 18 17.2" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M-0.9 -7.75Q0 -8.15 0.9 -7.75L5.8 -6Q6.7 -5.65 6.7 -4.75V2.1C6.7 3.7 6 4.6 5 5.3L0.9 7.75Q0 8.2 -0.9 7.75L-5 5.3C-6 4.6 -6.7 3.7 -6.7 2.1V-4.75Q-6.7 -5.65 -5.8 -6ZM-0.95 -3.7L-0.75 0.5Q-0.7 1.1 0 1.1T0.75 0.5L0.95 -3.7Q0.95 -4.4 0 -4.4T-0.95 -3.7ZM0 1.8A1.05 1.05 0 1 0 0 3.9A1.05 1.05 0 1 0 0 1.8Z"/></svg><strong>Codex wants to click “Send” in Mail</strong><span class="why">This may send or post something for you, which can't be taken back.</span></div><div class="answers"><span>Don't allow</span><span>Allow</span></div></div><figcaption><b>Caution.</b> It can't be undone.</figcaption></figure>
+<figure><div class="card glass critical"><div class="what"><svg viewBox="-1 -1.5 25.3 20.3" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M0 4.1V3.2Q0 0 3.2 0H20.1Q23.3 0 23.3 3.2V4.1ZM0 6.7H23.3V14.1Q23.3 17.3 20.1 17.3H3.2Q0 17.3 0 14.1ZM3.1 11.4V13Q3.1 14.1 4.2 14.1H6.6Q7.7 14.1 7.7 13V11.4Q7.7 10.3 6.6 10.3H4.2Q3.1 10.3 3.1 11.4Z"/></svg><strong>Claude wants to click “Place your order” on shop.example.com</strong><span class="why">This may spend money or place an order.</span></div><div class="answers"><span>Don't allow</span><span>Allow</span></div></div><figcaption><b>Critical.</b> Money, or gone for good.</figcaption></figure>
+</div>
+<div class="split"><h3 class="mid">What it never does.</h3><ul class="never">
+<li>It never moves your pointer.</li>
+<li>It never types into a field it knows as a password field, or gives an agent what is in one.</li>
+<li>It never works while the Mac is locked.</li>
+<li>It never lets an agent use or see blocked apps: terminals, System Settings, Keychain, password managers and others.</li>
+<li>It never connects an agent by itself: you tick each one.</li>
+</ul></div>
+</section>
+
+<section id="agents" class="wrap">
+<h2 class="big">Works with the agent you already have.</h2>
+<ul class="names"><li style="--c:#D97757">Claude Code</li><li style="--c:#6877FE">Codex</li><li style="--c:#6193FF">T3 Code</li><li style="--c:#D97757">Claude</li><li style="--c:#F54E00">Grok Build</li><li style="--c:#007ACC">VS Code with Copilot</li><li style="--c:#317CFF">Devin Desktop</li><li style="--c:#1348DC">Zed</li><li style="--c:#6E7480">OpenCode</li><li style="--c:#1A80FD">Gemini CLI</li><li style="--c:#3186FF">Antigravity</li><li style="--c:#0175F6">Muse Code</li><li style="--c:#9046FF">Kiro</li><li style="--c:#F34E3F">Amp</li><li style="--c:#EF6F2E">Factory Droid</li><li style="--c:#6E7480">Warp</li><li style="--c:#6E56CF">Cline CLI</li></ul>
+<p class="below">AnyCU connects these 17 for you. Claude Code, Codex and T3 Code were tested with a real install; the others are set up as their makers' documentation says. Start with the guide for <a href="guides/claude-code.html">Claude Code</a> or <a href="guides/codex.html">Codex</a>.</p>
+<div class="split"><div><h3 class="mid">And any other.</h3><p class="quiet" style="margin-top:16px">If your agent can start a local MCP server, add this to its settings, in the form it uses. <a href="guides/any-agent.html">How to connect any agent</a></p></div>
+<pre tabindex="0" aria-label="Configuration for any MCP agent"><code>{
+  "mcpServers": {
+    "anycu": { "command": "/Applications/AnyCU.app/Contents/MacOS/anycu-mcp" }
+  }
+}</code></pre></div>
+</section>
+
+<section id="limits" class="wrap">
+<h2 class="big">What it can't do.</h2>
+<dl class="limits">
+<div><dt>It is not a sandbox.</dt><dd>AnyCU's rules cover what an agent does through AnyCU. An agent with its own shell still has it.</dd></div>
+<div><dt>It reads risky buttons in English.</dt><dd>Risky buttons, most sign-ins and browser warnings are recognised by their English names. A translated or icon-only button may not ask.</dd></div>
+<div><dt>Some pop-ups come to the front.</dt><dd>A window that a page opens by itself can come to the front for a moment. AnyCU then gives the front back.</dd></div>
+<div><dt>It sees little in a canvas.</dt><dd>Drawing areas, timelines and video show few elements, so agents work there from the picture.</dd></div>
+<div><dt>Apple has not notarized it.</dt><dd>Releases are signed with AnyCU's own certificate. The install command doesn't lead to macOS's warning; the download from a browser does.</dd></div>
+</dl>
+<p class="below"><a href="https://github.com/anycu/any-computer-use/blob/main/SECURITY.md#known-limits">The full list of known limits</a></p>
+</section>
+
+<section id="questions" class="wrap">
+<h2 class="big">Questions.</h2>
+<div class="qa"><details><summary>Does AnyCU move my mouse or take over my screen?</summary><p>AnyCU never moves your mouse pointer. Agents work in the background with a cursor of their own, and the window in front stays in front. If an agent needs the keyboard in the app you are using, AnyCU waits until you pause typing and then gives it back.</p></details><details><summary>How is it different from the computer use built into ChatGPT, Codex or Claude?</summary><p>They have computer use of their own, for their own assistant. AnyCU is a separate, open-source layer that any agent can use through MCP. Every agent connected to it gets the same tools, under the same rules and the same Stop all shortcut.</p></details><details><summary>Is it safe to give AnyCU these permissions?</summary><p>They let AnyCU read and control the apps on your Mac, so it is a real decision. AnyCU asks before what can't be undone, never types passwords, hides terminals and password managers from agents, and logs every action on the Mac. It is not a sandbox, and Apple has not checked it. The source code is public, and every release can be verified.</p></details><details><summary>Can an agent see my passwords?</summary><p>AnyCU never gives an agent what is in a password field and never types into one. It covers password fields in the pictures agents get, and hides password managers and Keychain from them. It can't recognise a password shown as ordinary text, for example in a note.</p></details><details><summary>Does AnyCU send my data anywhere?</summary><p>AnyCU has no account, no analytics and no server. Its only request of its own is the daily update check to GitHub, which can be turned off. What an agent reads through AnyCU goes to that agent's model provider, such as Anthropic or OpenAI.</p></details><details><summary>Is it free?</summary><p>Yes. AnyCU is free and open source under the MIT licence, with no paid version. The agent you use with it may cost money.</p></details></div>
+</section>
+
+<section class="end wrap">
+<h2 class="big">Computer use for any agent.</h2>
+<div class="install">
+<div class="tabs" role="tablist" aria-label="Ways to install"><button type="button" role="tab">Command</button><button type="button" role="tab">Ask your agent</button></div>
+<div class="panel"><code>curl -fsSL https://raw.githubusercontent.com/anycu/any-computer-use/main/install.sh | sh</code><button type="button" class="copy">Copy</button></div>
+<div class="panel"><p class="say">Install AnyCU on this Mac for me. Read https://raw.githubusercontent.com/anycu/any-computer-use/main/install.sh first and tell me what it does, then run it. When its window opens, I will allow the two permissions myself.</p><button type="button" class="copy">Copy</button></div>
+<p class="small">macOS 26 or later, Apple silicon. No account. No analytics.</p>
+</div>
+</section>
+</main>
+<footer class="wrap"><div class="foot-row">
+<a class="gh" href="https://github.com/anycu/any-computer-use"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>github.com/anycu/any-computer-use</a>
+<a href="guides/claude-code.html">Claude Code</a><a href="guides/codex.html">Codex</a><a href="guides/any-agent.html">Any other agent</a>
+<span class="push">Made by Vansh <a href="https://github.com/vanzsh">@vanzsh</a></span><a href="https://github.com/anycu/any-computer-use/blob/main/LICENSE">MIT</a>
+</div></footer>
+</body>
+</html>

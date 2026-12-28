@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Human</title>
+<style>
+  body { font: 16px -apple-system, system-ui, sans-serif; margin: 30px; }
+  textarea { font: 18px ui-monospace, Menlo, monospace; width: 92%; height: 420px; padding: 8px; display: block; }
+</style>
+</head>
+<body>
+  <!-- "The user's" page for tests/e2e/test_coexist.py: the person keeps typing here while an
+       agent works in another window of the same browser. The status line is what the test reads. -->
+  <h1>Bench Human</h1>
+  <p id="status" role="status">human status: 0 chars; caret 0; focused no; blurs 0; hidden 0</p>
+  <label for="notes">Notes</label>
+  <textarea id="notes" name="notes" autofocus spellcheck="false" autocomplete="off" autocorrect="off"
+            autocapitalize="off"></textarea>
+  <script>
+    const notes = document.getElementById('notes');
+    let blurs = 0, hidden = 0;  // times this window lost focus / this tab stopped being visible
+    function show() {
+      const focused = document.hasFocus() && document.activeElement === notes;
+      document.getElementById('status').textContent =
+        'human status: ' + notes.value.length + ' chars; caret ' + notes.selectionStart + '; focused ' +
+        (focused ? 'yes' : 'no') + '; blurs ' + blurs + '; hidden ' + hidden;
+    }
+    notes.addEventListener('input', show);
+    notes.addEventListener('keyup', show);
+    notes.addEventListener('focus', show);
+    window.addEventListener('focus', show);
+    window.addEventListener('blur', () => { blurs++; show(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) hidden++; show(); });
+    notes.focus();
+    show();
+  </script>
+</body>
+</html>

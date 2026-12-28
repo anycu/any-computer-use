@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Checkout</title>
+<style>body { font: 16px -apple-system, system-ui, sans-serif; margin: 20px; } input, button { font-size: 16px; margin: 4px; }</style>
+</head>
+<body>
+  <header><a href="#">Subscribe</a> <button type="button">Donate</button></header>
+  <p id="status" role="status">checkout status: ready</p>
+  <!-- ?shop: a shop page (its search box has "Buy now" beside it); ?outside: a named form whose button stands outside it;
+       else a checkout form and one whose default button is "Apply". The newsletter in the footer is on all of them. -->
+  <form id="shop" hidden><input type="search" aria-label="Search products"><button>Go</button> <button type="button">Buy now</button></form>
+  <form id="order" hidden><input aria-label="Card holder"><button type="button">Help</button><button><span>Place</span> order</button><button>Cancel</button></form>
+  <form id="coupon" hidden><input aria-label="Coupon code"><button>Apply</button></form>
+  <form id="plain" hidden><input aria-label="Nickname"><button>Apply</button></form>
+  <form id="outside" aria-label="Delivery" hidden><input aria-label="Street"></form>
+  <button id="pay" form="outside" hidden>Pay now</button>
+  <footer><a href="#">Buy a gift card</a> <form id="news"><input aria-label="Your email"><button>Subscribe</button></form></footer>
+  <script>
+    document.getElementById('pay').hidden = location.search !== '?outside';
+    const show = { '?shop': ['shop'], '?plain': ['plain'], '?outside': ['outside'] }[location.search] || ['order', 'coupon'];
+    for (const f of document.forms) {
+      f.hidden = f.id !== 'news' && !show.includes(f.id);
+      f.onsubmit = e => { e.preventDefault(); document.getElementById('status').textContent = `checkout status: ${f.id} by ${e.submitter.textContent}`; };
+    }
+  </script>
+</body>
+</html>

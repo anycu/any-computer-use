@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Sign-in</title>
+<style>
+  body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; }
+  input { font-size: 18px; padding: 6px; width: 320px; display: block; margin: 6px 0 14px; }
+  button { font-size: 18px; padding: 10px 18px; }
+  .away { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+  <h1>Bench Sign-in</h1>
+  <p id="status" role="status">signin status: waiting</p>
+  <!-- First step: a hidden password field, as on Google's first sign-in page. It is no sign-in step yet. -->
+  <form id="first" onsubmit="event.preventDefault(); second()">
+    <label for="email">Email</label>
+    <input id="email" autocomplete="username">
+    <input class="away" type="password" aria-hidden="true" tabindex="-1">
+    <button type="submit">Next</button>
+  </form>
+  <!-- Second step: the password. Submitting shows what arrived, never the password. -->
+  <form id="login" hidden onsubmit="event.preventDefault(); say('submitted, password length ' + document.getElementById('pass').value.length)">
+    <label for="pass">Your password</label>
+    <input id="pass" type="password" autocomplete="current-password">
+    <button type="button" onclick="say('forgot')">Forgot it</button>
+    <button type="submit">Go</button>
+  </form>
+  <button type="button" onclick="say('google')">Sign in with Google</button>
+  <script>
+    const say = t => { document.getElementById('status').textContent = 'signin status: ' + t; };
+    function second() { document.getElementById('first').hidden = true; document.getElementById('login').hidden = false; say('password asked');
+      // ?401 (sent with that status, so Chrome destroys the page when it is left; it keeps others for Back): lower down,
+      // so that no other page's cover can hide its field.
+      if (location.search === '?401') document.body.style.paddingTop = '150px'; }
+  </script>
+</body>
+</html>

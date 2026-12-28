@@ -1,0 +1,1 @@
+{"version": 5, "agents": {"allow_new_agents": true, "rules": {"Codex": {"enabled": true, "max_tier": "full", "identity": "team:B"}}}}

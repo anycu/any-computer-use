@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.anycu/any-computer-use",
+  "title": "AnyCU",
+  "description": "Computer use for any agent: works in your Mac apps in the background, with a cursor of its own.",
+  "websiteUrl": "https://github.com/anycu/any-computer-use#install",
+  "repository": {
+    "url": "https://github.com/anycu/any-computer-use",
+    "source": "github"
+  },
+  "version": "0.1.0"
+}

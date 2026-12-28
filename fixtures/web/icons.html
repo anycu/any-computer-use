@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Icons</title>
+<style>
+  body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; }
+  button { width: 120px; height: 40px; }
+  /* A row whose action shows only while the pointer is over it; the row's own button lies under it. */
+  .row { position: relative; height: 50px; margin: 20px 0; }
+  .row button { position: absolute; right: 0; top: 0; }
+  .row .more { opacity: 0; pointer-events: none; }
+  .row:hover .more { opacity: 1; pointer-events: auto; }
+</style>
+</head>
+<body>
+  <h1>Bench Icons</h1>
+  <p id="status" role="status">status: none</p>
+  <!-- At a known place, for the click by x,y that lands on the icon itself. -->
+  <button aria-label="Add files" style="position:absolute;left:300px;top:200px;z-index:5" onclick="hit('Add files')"><svg width="24" height="24"><path d="M2 2h20v20H2z"/></svg></button>
+  <button aria-label="Nested face" onclick="hit('Nested face')"><div style="width:60px;height:20px"><span style="display:block;width:40px;height:10px"></span></div></button>
+  <div class="row">Row with an action on hover
+    <button onclick="hit('Row open')">Open row</button>
+    <button class="more" aria-label="Row actions" onclick="hit('Row actions')">Actions</button>
+  </div>
+  <script>function hit(n) { document.getElementById('status').textContent = 'status: ' + n; }</script>
+</body>
+</html>

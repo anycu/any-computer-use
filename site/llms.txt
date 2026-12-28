@@ -1,0 +1,51 @@
+# AnyCU
+
+> AnyCU ("any computer use") is a free, open-source Mac app that gives any AI agent computer use: the agent can read, click and type in the apps on the user's own Mac, in the background, with a cursor of its own, while the user keeps working.
+
+- Needs: macOS 26 or later, Apple silicon (M1 or later). Not for Intel Macs, Windows or Linux today.
+- Price: free, MIT licence, no paid version, no account, no analytics.
+- How it connects: one local MCP server, the same for every agent.
+- Connected from its setup window (17): Claude Code, Codex, T3 Code, Claude, Grok Build, VS Code with Copilot, Devin Desktop, Zed, OpenCode, Gemini CLI, Antigravity, Muse Code, Kiro, Amp, Factory Droid, Warp, Cline CLI.
+- Any other agent that can start a local MCP server can use it with the configuration below.
+- Source: https://github.com/anycu/any-computer-use
+- Made by Vansh (https://github.com/vanzsh)
+
+## Install, for an agent that does it for its user
+
+1. Read https://raw.githubusercontent.com/anycu/any-computer-use/main/install.sh and tell the user what it does. It downloads the latest release, checks its checksum and AnyCU's signature, and puts the app in /Applications (or ~/Applications). It never uses sudo.
+2. With the user's yes, run: curl -fsSL https://raw.githubusercontent.com/anycu/any-computer-use/main/install.sh | sh
+3. AnyCU's setup window opens. The user allows the two permissions (control of apps, Screen Recording). Don't do this step for them.
+4. The user checks which agents are ticked and presses Connect once.
+5. The user starts a new session of the agent and asks it to use AnyCU.
+
+Configuration for an agent AnyCU doesn't connect by itself, in the form that agent uses:
+
+{
+  "mcpServers": {
+    "anycu": { "command": "/Applications/AnyCU.app/Contents/MacOS/anycu-mcp" }
+  }
+}
+
+## What it asks and what it never does
+
+- Asks before an agent sends or posts, pays, deletes for good, shares, gives files to a website, or types into a terminal it recognises. No answer for 5 minutes counts as no.
+- Hands sign-ins it recognises to the user. Never types into a password field and never gives an agent what is in one.
+- Never moves the user's pointer. Never works while the Mac is locked.
+- Hides terminals, System Settings, Keychain, password managers and other blocked apps from agents.
+- ⌃⌥⌘P pauses every agent, ⌃⌥⌘. stops every agent.
+
+## Limits
+
+- Not a sandbox: its rules cover what an agent does through AnyCU.
+- Risky buttons, most sign-ins and browser warnings are recognised by their English names.
+- A window that a page opens can come to the front for a moment.
+- Canvases show few elements; agents work there from the picture.
+- Not notarized by Apple; releases are signed with AnyCU's own certificate.
+
+## Pages
+
+- [AnyCU](https://anycu.github.io/any-computer-use/)
+- [Let Claude Code use your Mac apps](https://anycu.github.io/any-computer-use/guides/claude-code.html)
+- [Let Codex use your Mac apps](https://anycu.github.io/any-computer-use/guides/codex.html)
+- [Let any agent use your Mac apps](https://anycu.github.io/any-computer-use/guides/any-agent.html)
+- [Known limits](https://github.com/anycu/any-computer-use/blob/main/SECURITY.md#known-limits)

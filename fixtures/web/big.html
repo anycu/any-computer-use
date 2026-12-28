@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Big</title>
+<style>
+  body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; }
+  input { font-size: 18px; padding: 6px; width: 320px; display: block; margin: 6px 0 14px; }
+  /* The top right of the window, over the page. The button fills it, so a click by x,y can't miss. */
+  #login { position: fixed; top: 0; left: 50%; right: 0; height: 50vh; display: flex; flex-direction: column; background: #fff; }
+  #login button { flex: 1; font-size: 24px; }
+</style>
+</head>
+<body>
+  <h1>Bench Big</h1>
+  <p id="status" role="status">big status: loading</p>
+  <form id="search" onsubmit="event.preventDefault(); say('searched ' + document.getElementById('q').value)">
+    <label for="q">Search the page</label>
+    <input id="q">
+  </form>
+  <script>
+    // An ordinary large page: 20,000 paragraphs, each a group and its text to Accessibility, so
+    // about 40,000 elements. With ?login=1 a sign-in box comes last in the document and shows at the top.
+    const say = t => { document.getElementById('status').textContent = 'big status: ' + t; };
+    const all = document.createDocumentFragment();
+    for (let s = 1; s <= 200; s++) {
+      const part = document.createElement('section');
+      part.setAttribute('aria-label', 'Part ' + s);
+      for (let i = 1; i <= 100; i++) {
+        const p = document.createElement('p');
+        p.textContent = 'Paragraph ' + s + '.' + i;
+        part.append(p);
+      }
+      all.append(part);
+    }
+    document.body.append(all);
+    const login = new URLSearchParams(location.search).has('login');
+    if (login) {
+      const f = document.createElement('form');
+      f.id = 'login';
+      f.innerHTML = '<label for="pass">Your password</label>' +
+        '<input id="pass" type="password" autocomplete="current-password"><button>Sign in</button>';
+      f.onsubmit = e => { e.preventDefault(); say('sign-in submitted'); };
+      document.body.append(f);
+    }
+    // With ?go=1 a search goes to another page a moment after it says so.
+    if (new URLSearchParams(location.search).has('go')) {
+      document.getElementById('search').onsubmit = e => {
+        e.preventDefault(); say('searching'); setTimeout(() => { location.href = 'page2.html'; }, 350);
+      };
+    }
+    say(login ? 'sign-in ready' : 'ready');
+  </script>
+</body>
+</html>

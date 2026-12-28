@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Studio</title>
+<style>
+  body { font: 15px -apple-system, system-ui, sans-serif; margin: 24px; }
+  button { font-size: 15px; padding: 5px 12px; margin: 4px 6px 4px 0; }
+  .menu { position: fixed; background: #fff; border: 1px solid #888; border-radius: 6px; padding: 4px 0; box-shadow: 0 4px 16px #0003; z-index: 50; }
+  .menu [role^=menuitem] { padding: 6px 16px; cursor: default; white-space: nowrap; }
+  .menu [role^=menuitem]:hover, .menu [role^=menuitem]:focus { background: #dbeafe; outline: none; }
+  .field { position: relative; width: 340px; margin: 10px 0; }
+  .field input { font-size: 16px; padding: 6px; width: 320px; }
+  /* A chip drawn over the input, as tag pickers do: it covers the field's centre. */
+  .chip { position: absolute; left: 4px; top: 3px; width: 316px; height: 26px; background: #e5e7ebf2; border-radius: 4px; line-height: 26px; padding-left: 8px; }
+  textarea { font-size: 16px; width: 320px; display: block; margin: 8px 0; }
+  .card { border: 1px solid #bbb; border-radius: 6px; padding: 8px; margin: 8px 0; width: 340px; }
+  dialog { border: 1px solid #666; border-radius: 8px; padding: 16px; }
+  #filler { height: 180px; overflow: auto; border: 1px solid #ddd; margin: 12px 0; }
+  #filler p { margin: 2px 6px; }
+</style>
+</head>
+<body>
+  <h1>Bench Studio</h1>
+  <!-- A disposable page with the interaction patterns of a busy web app (no real content):
+       menus the page appends at the END of a long document and builds again on every open,
+       items that close their menu, a field covered by another element, controls the page
+       re-creates, a dialog that appears late. Ground truth: every state change is reported to
+       the bench server at once (GET /log?…, which lands in server.log) and shown in the
+       status line; counters say how often each thing really happened. -->
+  <p id="status" role="status">studio status: ready</p>
+
+  <button id="more" aria-haspopup="menu" aria-expanded="false">More options</button>
+  <button id="model" aria-haspopup="menu" aria-expanded="false">Model</button>
+  <button id="flaky" aria-haspopup="menu" aria-expanded="false">Fleeting menu</button>
+  <button id="saveas">Save…</button>
+  <button id="rerender">Render again</button>
+  <button id="generate">Generate</button>
+
+  <div class="field">
+    <input type="text" id="styles" aria-label="Search for styles" value="">
+    <span class="chip" id="chip">afrobeats</span>
+  </div>
+  <label for="desc">Song description</label>
+  <textarea id="desc" rows="2"></textarea>
+
+  <div id="cards"></div>
+  <div id="result"></div>
+
+  <!-- More than the tree's size limit, between the controls and the menus. -->
+  <div id="filler" aria-label="Library"></div>
+
+  <dialog id="dialog" aria-label="Save as">
+    <p>Save as</p>
+    <input type="text" id="dname" aria-label="File name" value="untitled">
+    <button id="dsave">Save</button>
+    <button id="dcancel">Cancel</button>
+  </dialog>
+
+  <div id="portal"></div>
+  <script>
+    const state = { instrumental: 0, controls: 0, model: 'Standard', counts: {}, n: 0 };
+    function log(what, value) {
+      state.n++;
+      state.counts[what] = (state.counts[what] || 0) + 1;
+      const q = new URLSearchParams({ n: state.n, t: Date.now(), what, value, count: state.counts[what] });
+      fetch('/log?' + q, { cache: 'no-store' }).catch(() => {});
+      document.getElementById('status').textContent =
+        'studio status: ' + state.n + ' ' + what + '=' + value + ' (' + what + ' x' + state.counts[what] + ')';
+    }
+    const $ = id => document.getElementById(id);
+
+    // The filler: many rows, so everything after it is past the first 1500 elements.
+    const filler = $('filler');
+    for (let i = 1; i <= 900; i++) {
+      const p = document.createElement('p');
+      p.textContent = 'Library row ' + i;
+      filler.appendChild(p);
+    }
+
+    // Menus are built anew on every open, in the portal at the end of the document.
+    let open = null;
+    function closeMenu(why) {
+      if (!open) return;
+      open.button.setAttribute('aria-expanded', 'false');
+      open.el.remove();
+      const b = open.button;
+      open = null;
+      if (why !== 'silent') log('menu.closed', why);
+      b.focus();
+    }
+    function openMenu(button, label, items) {
+      closeMenu('silent');
+      const el = document.createElement('div');
+      el.className = 'menu';
+      el.setAttribute('role', 'menu');
+      el.setAttribute('aria-label', label);
+      const r = button.getBoundingClientRect();
+      el.style.left = r.left + 'px';
+      el.style.top = (r.bottom + 4) + 'px';
+      for (const it of items) {
+        const d = document.createElement('div');
+        d.setAttribute('role', it.checked === undefined ? 'menuitem' : 'menuitemcheckbox');
+        if (it.checked !== undefined) d.setAttribute('aria-checked', it.checked ? 'true' : 'false');
+        d.tabIndex = -1;
+        d.textContent = it.label;
+        d.addEventListener('click', e => { e.stopPropagation(); it.run(); closeMenu('chose ' + it.label); });
+        el.appendChild(d);
+      }
+      $('portal').appendChild(el);
+      button.setAttribute('aria-expanded', 'true');
+      open = { el, button };
+      log('menu.opened', label);
+      el.firstChild.focus();
+    }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu('escape'); });
+    document.addEventListener('click', e => { if (open && !open.el.contains(e.target)) closeMenu('outside'); });
+
+    $('more').addEventListener('click', e => {
+      e.stopPropagation();
+      if (open && open.button === $('more')) return closeMenu('toggle');
+      openMenu($('more'), 'More options', [
+        { label: 'Instrumental', checked: !!state.instrumental,
+          run: () => { state.instrumental ^= 1; log('instrumental', state.instrumental); } },
+        { label: 'Enable all controls', checked: !!state.controls,
+          run: () => { state.controls ^= 1; log('controls', state.controls); } },
+        { label: 'Start over', run: () => { state.instrumental = 0; state.controls = 0; $('desc').value = ''; log('startover', 1); } },
+      ]);
+    });
+    $('model').addEventListener('click', e => {
+      e.stopPropagation();
+      openMenu($('model'), 'Model', ['Standard', 'Detailed', 'Fast'].map(m => (
+        { label: m, checked: state.model === m, run: () => { state.model = m; log('model', m); } })));
+    });
+    // A menu that goes away by itself shortly after it opens.
+    $('flaky').addEventListener('click', e => {
+      e.stopPropagation();
+      openMenu($('flaky'), 'Fleeting menu', [{ label: 'Vanishing item', run: () => log('vanishing', 1) }]);
+      setTimeout(() => closeMenu('timeout'), 700);
+    });
+
+    // A field under a chip: clicks land on the chip (counted), never on the input.
+    $('chip').addEventListener('mousedown', () => log('chip.mousedown', 1));
+    $('chip').addEventListener('click', () => log('chip.click', 1));
+    $('styles').addEventListener('input', () => log('styles.input', $('styles').value));
+    $('styles').addEventListener('focus', () => log('styles.focus', 1));
+    $('styles').addEventListener('mousedown', () => log('styles.mousedown', 1));
+    $('desc').addEventListener('input', () => log('desc.input', $('desc').value));
+
+    // Cards the page builds again: the same controls in new elements. Two cards carry a
+    // "Remove" button each (look-alikes), one carries a unique "Archive draft" button.
+    let renders = 0;
+    function render() {
+      renders++;
+      const c = $('cards');
+      c.replaceChildren();
+      for (const name of ['Take one', 'Take two']) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.setAttribute('role', 'group');
+        card.setAttribute('aria-label', name);
+        const b = document.createElement('button');
+        b.textContent = 'Remove';
+        b.addEventListener('click', () => log('remove', name));
+        const t = document.createElement('span');
+        t.textContent = name + ' ';
+        card.append(t, b);
+        c.appendChild(card);
+      }
+      const a = document.createElement('button');
+      a.textContent = 'Archive draft';
+      a.addEventListener('click', () => log('archive', 1));
+      c.appendChild(a);
+      // The second render lays the cards out differently, so nothing is where it was.
+      c.style.paddingLeft = (renders % 2 ? 0 : 40) + 'px';
+    }
+    render();
+    $('rerender').addEventListener('click', () => { render(); log('rerender', renders); });
+
+    // A dialog that shows up late.
+    $('saveas').addEventListener('click', () => { log('saveas.clicked', 1); setTimeout(() => { $('dialog').showModal(); log('dialog.shown', 1); }, 600); });
+    $('dsave').addEventListener('click', () => { log('saved', $('dname').value); $('dialog').close(); });
+    $('dcancel').addEventListener('click', () => { log('cancelled', 1); $('dialog').close(); });
+    $('dname').addEventListener('input', () => log('dname.input', $('dname').value));
+
+    $('generate').addEventListener('click', () => {
+      log('generate', $('desc').value);
+      setTimeout(() => {
+        $('result').textContent = 'Generated: ' + ($('desc').value || '(empty)') +
+          (state.instrumental ? ' [instrumental]' : '') + ' · model ' + state.model;
+        log('generated', 1);
+      }, 400);
+    });
+    log('load', 1);
+  </script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+[package]
+name = "anycu-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "MIT"
+
+[package.metadata]
+cargo-fuzz = true
+
+# A workspace of its own: what only the targets need stays out of the app's Cargo.lock.
+[workspace]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+anycu-policy = { path = "../crates/anycu-policy" }
+
+# These crates build on a Mac only; `settings` needs none of them.
+[target.'cfg(target_os = "macos")'.dependencies]
+anycu-engine = { path = "../crates/anycu-engine" }
+anycu-protocol = { path = "../crates/anycu-protocol" }
+anycu-runtime = { path = "../crates/anycu-runtime" }
+libc = "0.2"
+# Second opinions, to compare with.
+jsonc-parser = { version = "0.34.2", features = ["serde"] }
+toml = "1.2.3"
+url = "2.5.9"
+
+[[bin]]
+name = "site"
+path = "fuzz_targets/site.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "redact"
+path = "fuzz_targets/redact.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "agent_config"
+path = "fuzz_targets/agent_config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "settings"
+path = "fuzz_targets/settings.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "markdown"
+path = "fuzz_targets/markdown.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "messages"
+path = "fuzz_targets/messages.rs"
+test = false
+doc = false
+bench = false
+

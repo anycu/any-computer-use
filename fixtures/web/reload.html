@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Bench Reload</title></head>
+<body>
+  <!-- Counts its loads in the tab (sessionStorage survives a reload). -->
+  <p id="loads"></p>
+  <script>
+    const n = Number(sessionStorage.getItem('loads') || 0) + 1;
+    sessionStorage.setItem('loads', n);
+    loads.textContent = 'reload status: load ' + n;
+  </script>
+</body>
+</html>

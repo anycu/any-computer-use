@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Form</title>
+<style>
+  body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; }
+  input[type=text], textarea, select { font-size: 18px; padding: 6px; width: 320px; display: block; margin: 6px 0 14px; }
+  fieldset { margin: 10px 0; width: 320px; }
+  button { font-size: 18px; padding: 10px 18px; }
+</style>
+</head>
+<body>
+  <h1>Bench Form</h1>
+  <p id="status" role="status">form status: not submitted</p>
+  <!-- What reached each field, per field: printable keydowns (kc), Enter keydowns (ent),
+       beforeinput (bi), input (in), the last inputType (it), change (ch), the last isTrusted (tr).
+       tests/e2e/test_coexist.py reads it: an Accessibility insert shows in/ch but no keys. -->
+  <p id="events" role="status">events: fullname kc=0 ent=0 bi=0 in=0 it= ch=0 tr=; comments kc=0 ent=0 bi=0 in=0 it= ch=0 tr=</p>
+  <!-- No action: submitting never makes a request; the values go to the status line. -->
+  <form id="form" onsubmit="event.preventDefault(); show()">
+    <label for="fullname">Full name</label>
+    <input type="text" id="fullname" name="fullname">
+    <label for="comments">Comments</label>
+    <textarea id="comments" name="comments" rows="3"></textarea>
+    <label for="colour">Colour</label>
+    <select id="colour" name="colour">
+      <option value="red">Red</option>
+      <option value="green">Green</option>
+      <option value="blue">Blue</option>
+    </select>
+    <label><input type="checkbox" id="subscribe" name="subscribe"> Subscribe to updates</label>
+    <fieldset>
+      <legend>Size</legend>
+      <label><input type="radio" name="size" value="small" checked> Small</label>
+      <label><input type="radio" name="size" value="medium"> Medium</label>
+      <label><input type="radio" name="size" value="large"> Large</label>
+    </fieldset>
+    <button type="submit" id="submit">Submit form</button>
+  </form>
+  <!-- Outside the form (not submitted): a read-only field and a rich editor. Text must never be
+       set into them through Accessibility. -->
+  <label for="code">Locked code</label>
+  <input type="text" id="code" readonly value="fixed" aria-label="Locked code">
+  <div id="rich" contenteditable="true" aria-label="Rich notes"
+       style="border: 1px solid #999; width: 320px; min-height: 2em; padding: 6px; margin: 6px 0 14px;"></div>
+  <script>
+    // The page's own (controlled) state, updated only from input events, like a framework's.
+    const state = { fullname: '', comments: '' };
+    const counts = {};
+    for (const id of ['fullname', 'comments']) {
+      const c = counts[id] = { kc: 0, ent: 0, bi: 0, in: 0, it: '', ch: 0, tr: '' };
+      const el = document.getElementById(id);
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Enter') c.ent++;
+        else if (e.key.length === 1) c.kc++;
+        c.tr = e.isTrusted; showEvents();
+      });
+      el.addEventListener('beforeinput', e => { c.bi++; c.tr = e.isTrusted; showEvents(); });
+      el.addEventListener('input', e => {
+        c.in++; c.it = e.inputType || ''; c.tr = e.isTrusted; state[id] = el.value; showEvents();
+      });
+      el.addEventListener('change', e => { c.ch++; c.tr = e.isTrusted; showEvents(); });
+    }
+    function showEvents() {
+      const one = id => {
+        const c = counts[id];
+        return id + ' kc=' + c.kc + ' ent=' + c.ent + ' bi=' + c.bi + ' in=' + c.in + ' it=' + c.it +
+          ' ch=' + c.ch + ' tr=' + c.tr;
+      };
+      document.getElementById('events').textContent = 'events: ' + one('fullname') + '; ' + one('comments');
+    }
+    function show() {
+      const f = document.getElementById('form');
+      const v = n => f.elements[n].value;
+      document.getElementById('status').textContent =
+        'form status: submitted name=' + v('fullname') + ' comments=' + v('comments').replace(/\n/g, '|') +
+        ' colour=' + v('colour') + ' subscribe=' + f.elements.subscribe.checked + ' size=' + v('size') +
+        ' trusted=' + window.event.isTrusted + ' state=' + state.fullname;
+    }
+  </script>
+</body>
+</html>

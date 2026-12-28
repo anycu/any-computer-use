@@ -1,0 +1,3 @@
+{"op":"call","id":3,"tool":"click","args":{"app":"Notes"},"op_id":"a:1","resend":true,"sent_ms":5}
+{"op":"hello","proto":1,"agent":"a","client":"c","pid":7}
+{"op":"cancel","op_id":"a:1"}

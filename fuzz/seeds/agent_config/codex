@@ -1,0 +1,7 @@
+c# mine
+[mcp_servers.anycu] # ours
+tool_timeout_sec = 45.5 # short
+command = "/b"
+
+[mcp_servers.x]
+tool_timeout_sec = 5

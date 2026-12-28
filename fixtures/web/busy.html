@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Busy</title>
+<!-- Keeps its process busy for 3 s before there is anything to draw (the parser waits for this script): Chrome shows the
+     page before it until this one draws. (Busy from `onload` on, it was sometimes drawn first.) -->
+<script>
+  const t = performance.now();
+  while (performance.now() - t < 3000);
+</script>
+<style>body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; background: #0a0; }</style>
+</head>
+<body>
+  <p id="status" role="status">busy status: ready</p>
+</body>
+</html>

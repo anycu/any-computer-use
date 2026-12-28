@@ -1,0 +1,37 @@
+# The quick checks of scripts/check.sh (fmt, rules, clippy, unit tests, the app's launch rules, the installer's wait), plus one unit test that is
+# too dangerous for a Mac someone works on. The end-to-end suites need a Mac with Accessibility and Screen Recording granted: real-apps.yml runs ten of them, the others stay local.
+name: check
+on:
+  push:
+    branches: [v2, main]
+    paths: ["crates/**", "install.sh", "docs/settings.md", "app/Sources/AnyCU/LaunchRules.swift", "tests/app/**", "tests/install/test_settle.sh", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".github/workflows/check.yml"]
+  # No path filter here: a required check that never starts blocks the pull request for ever.
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  quick:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # Installs the version rust-toolchain.toml pins.
+      - run: rustup toolchain install
+      - run: cargo fmt --all --check
+      - name: The written rules a grep can hold
+        run: scripts/check.sh rules
+      - run: cargo clippy --workspace --all-targets --quiet -- -D warnings
+      - run: cargo test --workspace --quiet --no-fail-fast
+      # On macOS 27.3.1 this test can crash syspolicyd, which ends in the user being thrown to the login window.
+      - name: The test that must not run on a developer's Mac
+        run: cargo test -p anycu-engine a_replaced_file_lends_no_signature -- --ignored
+      - name: The app's launch rules
+        run: swiftc -parse-as-library app/Sources/AnyCU/LaunchRules.swift tests/app/launch_rules.swift -o "$RUNNER_TEMP/launch-rules" && "$RUNNER_TEMP/launch-rules"
+      - name: The installer's wait before it replaces a program
+        run: tests/install/test_settle.sh

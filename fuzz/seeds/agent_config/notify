@@ -1,0 +1,5 @@
+cmodel = "x"
+notify = ["say", "done"]
+
+[profiles.a]
+k = 1

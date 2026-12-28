@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AnyCU Fixture</title>
+<style>
+  body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; }
+  button { font-size: 18px; padding: 12px 20px; margin: 6px; }
+  input, textarea { font-size: 18px; padding: 8px; width: 360px; display: block; margin: 8px 0; }
+  #canvas { border: 1px solid #888; margin-top: 12px; }
+</style>
+</head>
+<body>
+  <h1>AnyCU Fixture</h1>
+  <p>Status: <span id="status" aria-live="polite">idle</span></p>
+  <p>Count: <span id="count">0</span></p>
+  <button id="inc" onclick="inc()">Increment</button>
+  <button id="reset" onclick="count.textContent = 0; setStatus('reset')">Reset</button>
+  <button id="dbl" ondblclick="setStatus('double clicked')">Double click me</button>
+  <p><a id="link" href="#details" onclick="event.preventDefault(); setStatus('link opened trusted=' + event.isTrusted)">Open details</a></p>
+  <label for="name">Name</label>
+  <input id="name" placeholder="Type a name" oninput="setStatus('typed: ' + this.value)">
+  <label for="secret">Password</label>
+  <input id="secret" type="password" placeholder="Secret">
+  <textarea id="notes" placeholder="Notes"></textarea>
+  <canvas id="canvas" width="300" height="120" aria-label="Canvas target"></canvas>
+  <script>
+    const status = document.getElementById('status'), count = document.getElementById('count');
+    const c = document.getElementById('canvas'), g = c.getContext('2d');
+    g.fillStyle = '#ddd'; g.fillRect(0, 0, 300, 120);
+    c.addEventListener('click', e => {
+      g.fillStyle = '#c33'; g.beginPath(); g.arc(e.offsetX, e.offsetY, 8, 0, 7); g.fill();
+      setStatus('canvas ' + e.offsetX + ',' + e.offsetY + ' trusted=' + e.isTrusted);
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Enter') setStatus('enter pressed'); });
+    // ?places: a filled password field, buttons that show it in clear and take it away, and where the fields are (in the page's
+    // view and, with the browser's own bars above it, in the window), for the check of the covers in an agent's picture.
+    if (location.search === '?places') {
+      const secret = document.getElementById('secret'), out = document.createElement('p'), show = document.createElement('button'), away = document.createElement('button');
+      secret.value = 'hunter2';
+      out.textContent = '…'; // a line high from the start, so nothing moves when the places come
+      show.textContent = 'Reveal';
+      show.onclick = () => { secret.type = 'text'; setStatus('revealed'); };
+      away.textContent = 'Remove';
+      away.onclick = () => { clearInterval(timer); secret.remove(); setStatus('removed'); };
+      document.querySelector('h1').replaceWith(out, show, away);
+      // Which mouse events the page got, told to the server: a click that got lost is explained by them.
+      for (const k of ['pointerdown', 'pointerup', 'click'])
+        document.addEventListener(k, e => { new Image().src = `/places-${k}-${e.target.id || e.target.nodeName}-${Math.round(e.clientX)},${Math.round(e.clientY)}`; }, true);
+      const timer = setInterval(() => {
+        const at = id => { const r = document.getElementById(id).getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; };
+        const t = 'places: ' + [...at('secret'), ...at('name'), innerWidth, innerHeight, outerWidth, outerHeight].map(Math.round).join(' ');
+        if (out.textContent !== t) out.textContent = t;
+      }, 100);
+    }
+    function setStatus(t) { status.textContent = t; }
+    function inc(ev) { count.textContent = +count.textContent + 1; setStatus('incremented trusted=' + (window.event ? window.event.isTrusted : '?')); }
+  </script>
+</body>
+</html>

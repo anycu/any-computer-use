@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Framed</title>
+<style>body { font: 16px -apple-system, system-ui, sans-serif; margin: 12px; } button, input { font-size: 16px; margin: 4px 0; }</style>
+</head>
+<body>
+  <p id="status" role="status">framed status: ready</p>
+  <button id="go" onclick="this.textContent = 'Frame clicked trusted=' + event.isTrusted">Frame button</button><br>
+  <label>Frame name <input id="name" type="text" oninput="document.getElementById('status').textContent = 'framed status: typed ' + this.value"></label><br>
+  <label>Frame password <input id="pw" type="password"></label>
+</body>
+</html>

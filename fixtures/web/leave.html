@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>AnyCU Bench Leave</title>
+<!-- Asks before it is left, once "Start a draft" was clicked (browsers ask only after the page was used), and then
+     says "asked". `window.` matters: a bare addEventListener in an onclick is the button's own. -->
+<h1>A page that asks before leaving</h1>
+<button onclick="window.addEventListener('beforeunload', (e) => { e.preventDefault(); say('asked') }); say('draft started')">Start a draft</button>
+<p id="s">leave status: ready</p>
+<script>const say = (t) => { document.getElementById('s').textContent = 'leave status: ' + t }</script>

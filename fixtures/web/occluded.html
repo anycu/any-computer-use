@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Occluded</title>
+<style>
+  body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; }
+  input[type=text], textarea { font-size: 18px; padding: 6px; width: 320px; display: block; margin: 6px 0 14px; }
+</style>
+</head>
+<body>
+  <h1>Bench Occluded</h1>
+  <!-- Ground truth for tests of a covered (occluded) or minimised window: every change of a
+       field is reported to the bench server at once (GET /log?…, a 404 that lands in
+       server.log), so a test can compare what the page really holds with what Accessibility
+       reports. The status line is the same truth, but read through Accessibility. -->
+  <p id="status" role="status">occluded status: ready</p>
+  <label for="title">Title</label>
+  <input type="text" id="title" name="title" value="Old title">
+  <label for="body">Body</label>
+  <textarea id="body" name="body" rows="3">Old body</textarea>
+  <div id="rich" contenteditable="true" aria-label="Rich notes"
+       style="border: 1px solid #999; width: 320px; min-height: 2em; padding: 6px; margin: 6px 0 14px;">Old rich</div>
+  <script>
+    let n = 0;
+    function log(what, value) {
+      n++;
+      const q = new URLSearchParams({ n, t: Date.now(), vis: document.visibilityState, what, value });
+      fetch('/log?' + q, { cache: 'no-store' }).catch(() => {});
+      document.getElementById('status').textContent =
+        'occluded status: ' + n + ' ' + what + '=' + value + ' vis=' + document.visibilityState;
+    }
+    for (const id of ['title', 'body', 'rich']) {
+      const el = document.getElementById(id);
+      const val = () => (id === 'rich' ? el.textContent : el.value);
+      el.addEventListener('input', e => log(id + '.input.' + (e.inputType || 'none'), val()));
+      el.addEventListener('keydown', e => log(id + '.keydown', e.key));
+      el.addEventListener('focus', () => log(id + '.focus', val()));
+    }
+    document.addEventListener('visibilitychange', () => log('visibility', document.visibilityState));
+    log('load', document.visibilityState);
+  </script>
+</body>
+</html>

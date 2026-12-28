@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Bench Rerender</title></head>
+<body>
+  <!-- "Redraw" replaces the buttons below with new, identical nodes (as React and friends do):
+       "Save" is the only one of its kind, the two "Copy" buttons are twins. -->
+  <section aria-label="Unique"><div id="one"></div></section>
+  <section aria-label="Twins"><div id="two"></div></section>
+  <button onclick="draw()">Redraw</button>
+  <p id="out">rerender status: none</p>
+  <script>
+    function draw() {
+      one.innerHTML = '<button onclick="hit(\'Save\')">Save</button>';
+      two.innerHTML = '<button onclick="hit(\'Copy\')">Copy</button><button onclick="hit(\'Copy\')">Copy</button>';
+    }
+    function hit(n) { out.textContent = 'rerender status: clicked ' + n + ' ' + Date.now(); }
+    draw();
+  </script>
+</body>
+</html>

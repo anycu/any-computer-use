@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Lazy</title>
+<style>
+  body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; }
+  section { min-height: 700px; border-top: 1px solid #ccc; padding-top: 12px; }
+</style>
+</head>
+<body>
+  <h1>Bench Lazy</h1>
+  <!-- A page that loads its sections the way profile pages do: each section fills in only
+       when it scrolls into view (IntersectionObserver) and the page is being drawn
+       (requestAnimationFrame). In a window the browser stops drawing (covered or
+       minimised) neither fires, so the sections stay "Loading…". Every state change is
+       reported to the bench server (GET /log?…) as ground truth. -->
+  <p id="status" role="status">lazy status: starting</p>
+  <section id="s1"><h2>About</h2><p class="body">Loading…</p></section>
+  <section id="s2"><h2>Experience</h2><p class="body">Loading…</p></section>
+  <section id="s3"><h2>Posts</h2><p class="body">Loading…</p></section>
+  <script>
+    let n = 0, frames = 0;
+    function log(what, value) {
+      n++;
+      const q = new URLSearchParams({ who: location.search.slice(1) || 'first', n, t: Date.now(), vis: document.visibilityState, frames, what, value });
+      fetch('/log?' + q, { cache: 'no-store' }).catch(() => {});
+      document.getElementById('status').textContent =
+        'lazy status: ' + n + ' ' + what + '=' + value + ' vis=' + document.visibilityState;
+    }
+    (function tick() { frames++; requestAnimationFrame(tick); })();
+    const io = new IntersectionObserver(es => {
+      for (const e of es) {
+        if (!e.isIntersecting) continue;
+        io.unobserve(e.target);
+        requestAnimationFrame(() => {
+          e.target.querySelector('.body').textContent = 'Loaded: ' + e.target.id + ' content';
+          log('loaded', e.target.id);
+        });
+      }
+    });
+    document.querySelectorAll('section').forEach(s => io.observe(s));
+    document.addEventListener('visibilitychange', () => log('visibility', document.visibilityState));
+    setInterval(() => log('beat', frames), 2000);
+    log('load', document.visibilityState);
+  </script>
+</body>
+</html>

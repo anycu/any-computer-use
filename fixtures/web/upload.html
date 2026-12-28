@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Upload</title>
+<style>body { font: 16px -apple-system, system-ui, sans-serif; margin: 40px; } input { font-size: 18px; margin: 10px 0; }</style>
+</head>
+<body>
+  <h1>Bench Upload</h1>
+  <p id="status" role="status">upload status: no file</p>
+  <!-- Nothing is uploaded: the page only reads the chosen file's name and size. -->
+  <label for="file">Attachment</label>
+  <input type="file" id="file" name="file">
+  <script>
+    document.getElementById('file').addEventListener('change', e => {
+      const f = e.target.files[0];
+      document.getElementById('status').textContent =
+        f ? 'upload status: chosen ' + f.name + ' (' + f.size + ' bytes)' : 'upload status: cancelled';
+    });
+  </script>
+</body>
+</html>
