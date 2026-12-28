@@ -100,3 +100,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Icons of other products on the website
+`site/assets/agents/` holds the icons of the agents AnyCU connects, each taken from its maker's own website or app on
+2026-12-28 and shown unchanged beside its name, to say which products AnyCU works with. They are their makers'
+trademarks and are not covered by AnyCU's MIT licence. None of these makers made or endorses AnyCU. A maker who wants
+its icon removed can say so in an issue, and it is removed.
