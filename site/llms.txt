@@ -8,7 +8,7 @@
 - Connected from its setup window (17): Claude Code, Codex, T3 Code, Claude, Grok Build, VS Code with Copilot, Devin Desktop, Zed, OpenCode, Gemini CLI, Antigravity, Muse Code, Kiro, Amp, Factory Droid, Warp, Cline CLI.
 - Any other agent that can start a local MCP server can use it with the configuration below.
 - Source: https://github.com/anycu/any-computer-use
-- Made by Vansh (https://github.com/vanzsh)
+- Built by Vansh (https://github.com/vanzsh)
 
 ## Install, for an agent that does it for its user
 
