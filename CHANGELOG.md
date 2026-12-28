@@ -5,7 +5,7 @@ All notable changes to AnyCU are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-27
+## [0.1.0] - 2026-12-28
 
 The first public release of AnyCU: computer use for any agent, on Macs with Apple silicon and macOS 26 or
 later.
