@@ -71,9 +71,10 @@ jobs:
           CHECK_IDLE_SECS=0 CHECK_IDLE_WAIT=60 scripts/check.sh "${suites[@]}" | tee "$RUNNER_TEMP/check.out" || rc=$?
           # 3: all that ran passed and something was skipped. One skip is expected on these Macs and passes, named on the
           # run's page: the check that needs the agent's app in front, where the person's stays. Any other skip fails.
+          skips="$(grep -h '^SKIP' "$TMPDIR"/us-check*/*.log || true)"
           if [ "$rc" -eq 3 ] && ! grep -Eq '^[a-z-]+ +SKIP ' "$RUNNER_TEMP/check.out" &&
-             ! grep -h '^SKIP' "$TMPDIR"/us-check*/*.log | grep -qv '^SKIP Calculator in front (the agent.s window): the preview hides'; then
-            echo "::warning title=Skipped check::$(grep -h '^SKIP' "$TMPDIR"/us-check*/*.log | cut -c1-300 | paste -sd';' -)"
+             ! grep -qv '^SKIP Calculator in front (the agent.s window): the preview hides' <<< "$skips"; then
+            echo "::warning title=Skipped check::$(cut -c1-300 <<< "$skips" | paste -sd';' -)"
             rc=0
           fi
           exit "$rc"

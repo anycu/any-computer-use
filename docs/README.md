@@ -9,4 +9,5 @@
 - [`numbers.md`](numbers.md): the figures AnyCU is described with, what each means, and how to measure them yourself.
 - [`releasing.md`](releasing.md): how a release is made, and how anyone checks a download.
 - [`limits.md`](limits.md): what AnyCU can't do today, or does only in part.
+- [`rules.md`](rules.md): everything AnyCU asks about, what it never does, and the three modes.
 - [`tools.md`](tools.md): the 16 tools an agent gets.

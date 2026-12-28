@@ -209,9 +209,15 @@ h3.mid{font:700 clamp(28px,3vw,42px)/1.08 "Space Grotesk",sans-serif;letter-spac
 .below{margin-top:36px;max-width:42em;color:var(--quiet)}
 pre{background:#fff;border-radius:16px;box-shadow:0 0 0 1px rgba(23,20,48,.07);padding:22px 24px;overflow-x:auto;font:450 14px/1.65 "Geist Mono",monospace}
 .split pre{align-self:start}
-.limits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 72px;margin-top:clamp(44px,5vw,76px)}
-.limits dt{font-weight:600;font-size:21px;line-height:1.35}
-.limits dd{color:var(--quiet);margin-top:6px;max-width:32em}
+.pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 72px;margin-top:clamp(44px,5vw,76px)}
+.pairs dt{font-weight:600;font-size:21px;line-height:1.35}
+.pairs dd{color:var(--quiet);margin-top:6px;max-width:32em}
+.facts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:36px 28px;margin-top:clamp(44px,5vw,76px)}
+.facts dt{font:700 clamp(34px,4.2vw,60px)/1 "Space Grotesk",sans-serif;letter-spacing:-.04em;color:var(--blue)}
+.facts dd{color:var(--quiet);margin-top:10px}
+.why p{font-size:clamp(18px,1.5vw,21px);line-height:1.5;max-width:32em}
+.why p+p{margin-top:18px}
+.legal{font-size:13px;color:var(--quiet);padding-bottom:36px;margin-top:-24px}
 .qa{margin-top:clamp(36px,4vw,60px);max-width:860px}
 .qa details{border-top:1px solid var(--line)}
 .qa details:last-child{border-bottom:1px solid var(--line)}
@@ -283,7 +289,8 @@ pre{background:#fff;border-radius:16px;box-shadow:0 0 0 1px rgba(23,20,48,.07);p
   .preview .all[hidden]{display:flex!important;visibility:hidden}.preview .all kbd{display:none}
   .count{font-size:16px;padding-inline:12px;min-height:76px}
   .hint{padding-inline:12px}
-  .limits{grid-template-columns:1fr;gap:30px}
+  .pairs{grid-template-columns:1fr;gap:30px}
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .qa details p{padding-right:0}
   .foot-row .push{margin-left:0}
 }
@@ -300,8 +307,8 @@ pre{background:#fff;border-radius:16px;box-shadow:0 0 0 1px rgba(23,20,48,.07);p
   .tones figure:hover{transform:translateY(-8px)}
   .tones .card{transition:box-shadow .28s}
   .tones figure:hover .card{box-shadow:0 22px 44px -18px color-mix(in srgb,var(--t) 55%,transparent)}
-  .never li,.limits>div{transition:transform .22s var(--ease)}
-  .never li:hover,.limits>div:hover{transform:translateX(8px)}
+  .never li,.pairs>div{transition:transform .22s var(--ease)}
+  .never li:hover,.pairs>div:hover{transform:translateX(8px)}
   .qa summary{transition:color .15s,padding .22s var(--ease)}
   .qa summary:hover{color:var(--blue);padding-left:8px}
   .qa summary:hover::after{border-color:var(--blue)}
