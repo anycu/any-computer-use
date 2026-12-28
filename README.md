@@ -20,50 +20,43 @@ Made by [Vansh](https://github.com/vanzsh) · [MIT licence](LICENSE) · macOS 26
 
 <sub>The pictures on this page are drawn after the app; they are not screen recordings.</sub>
 
-## Install
+## Quick start
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/anycu/any-computer-use/main/install.sh | sh
-```
+1. **Install.** In Terminal:
 
-[The script](install.sh) downloads the latest release, checks its checksum and AnyCU's signature, and puts the app in
-`/Applications`, or in `~/Applications` if you can't write there. It never uses sudo.
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/anycu/any-computer-use/main/install.sh | sh
+   ```
 
-The setup window then opens. It takes about two minutes: allow two permissions (control of your apps, which macOS calls
-Accessibility, and Screen Recording), tick the agents you want, press Connect once.
+2. **Set up.** A window opens. Allow two permissions (control of your apps, which macOS calls Accessibility, and Screen
+   Recording), tick the agents you want, press Connect. About two minutes.
+3. **Ask your agent**, in a new session, and name AnyCU the first time:
 
-**Or ask your agent.** Paste this into Claude Code, Codex or another agent that can use a terminal:
+   > Use AnyCU to open localhost:3000/contact in my browser, fill in the form with test data, and tell me which fields
+   > reject it.
 
-> Install AnyCU on this Mac with the command from https://github.com/anycu/any-computer-use#install. Read the script first and
-> tell me what it does. Then tell me what I have to click myself.
-
-**Or download it.** Get `AnyCU.dmg` from [Releases](https://github.com/anycu/any-computer-use/releases/latest) and drag
-AnyCU to Applications. macOS stops the first opening with "Apple could not verify…", because AnyCU is not notarized:
-it is free and has no paid Apple Developer ID. To open it:
-
-1. Close the warning. Don't choose Move to Trash.
-2. Open System Settings → Privacy & Security and scroll down to Security.
-3. Click **Open Anyway** next to AnyCU, and enter your password.
-
-The install command doesn't lead to this warning. [Any download can be checked](#update-verify-uninstall).
-
-## Use it
-
-Ask your agent in your own words, and name AnyCU the first time:
-
-> Use AnyCU to open localhost:3000/contact in my browser, fill in the form with test data, and tell me which fields
-> reject it.
-
-> Use AnyCU to go through every Settings pane of the Mac app I'm building and list what looks wrong in dark mode.
-
-While it works you see three things:
-
-- **The agent's cursor**, in that agent's colour, on the window it works in.
-- **The Preview**, a small live picture of that window, with Pause, Take over and Stop. With several agents their
-  cards open beside each other when you bring the pointer to it.
-- **A card** when AnyCU needs an answer, such as before the form is submitted.
+While it works you see the agent's cursor on its window, a small live Preview with Pause, Take over and Stop, and a card
+whenever AnyCU needs your answer. **⌃⌥⌘.** stops every agent, from any app.
 
 <img src="docs/media/anycu-preview.png" width="640" alt="The Preview, opened: four cards, each with a live picture of a window, the agent's name in its colour, and buttons to pause and stop. Claude works in Excel, Codex in PowerPoint, Grok Build in a tab group of its own in Google Chrome, Gemini in Finder.">
+
+## Install
+
+[The script](install.sh) of the command above downloads the latest release, checks its checksum and AnyCU's signature, and puts
+the app in `/Applications`, or in `~/Applications` if you can't write there. It never uses sudo. Two other ways:
+
+- **Ask your agent.** Paste this into Claude Code, Codex or another agent that can use a terminal:
+
+  > Install AnyCU on this Mac with the command from https://github.com/anycu/any-computer-use#install. Read the script first and
+  > tell me what it does. Then tell me what I have to click myself.
+
+- **Download it.** Get `AnyCU.dmg` from [Releases](https://github.com/anycu/any-computer-use/releases/latest) and drag AnyCU to
+  Applications. macOS stops the first opening with "Apple could not verify…", because AnyCU has no paid Apple Developer ID
+  and so is not notarized. Close the warning, open System Settings → Privacy & Security, and click **Open Anyway**.
+
+AnyCU looks for a newer version once a day and installs one only when you choose it in its menu.
+[Any download can be checked](docs/releasing.md#check-a-download). To remove it: Settings → Advanced → **Uninstall AnyCU…**,
+which also takes it out of your agents' settings.
 
 ## Three promises
 
@@ -128,19 +121,14 @@ counts as no.
 **Modes.** Balanced, the default, asks as listed above. Ask every step also asks before every click and keystroke.
 Autonomous, and an app you set to Full access, ask only what every mode asks: paying, sign-ins, card numbers and keys,
 typing into a terminal, your clipboard, files for a website and files opened in a browser. The first four have switches in
-Settings → Approvals.
+Settings → Approvals; [docs/settings.md](docs/settings.md) explains every setting.
 
 ## Works with
 
-**Agents AnyCU connects for you:** Claude Code, Codex (and ChatGPT), T3 Code, the Claude desktop app, Grok Build (once
-Cursor), VS Code with Copilot, Devin Desktop (once Windsurf), Zed, OpenCode, Gemini CLI, Antigravity, Muse Code, Kiro, Amp,
-Factory Droid, Warp and Cline CLI. The first three were tested with a real install; the others are set up as their makers'
-documentation says ([the table](docs/agents.md) has each one's file and how far it was tried). Connecting adds an `anycu`
-entry to that agent's settings. In Claude Code and Codex it also lets AnyCU's tools run without the agent's own question,
-because AnyCU asks you itself, and tells AnyCU when a turn ends.
-
-**Any other agent** that can start a local MCP server. Add this to its settings, in the form that agent uses. Settings →
-Agents has it ready to copy, with the right path:
+**Agents.** AnyCU connects 17 for you: Claude Code, Codex (and ChatGPT), T3 Code, the Claude desktop app, Grok Build, VS Code
+with Copilot, Devin Desktop, Zed, OpenCode, Gemini CLI, Antigravity, Muse Code, Kiro, Amp, Factory Droid, Warp and Cline CLI.
+The first three were tested with a real install; the others are set up as their makers' documentation says
+([the table](docs/agents.md)). Any other agent that can start a local MCP server uses this, in the form it expects:
 
 ```json
 {
@@ -150,23 +138,11 @@ Agents has it ready to copy, with the right path:
 }
 ```
 
-**Browsers.** Agents use your default browser unless you name another.
+**Apps.** Any app with a window: native apps, Electron apps and browsers. Agents use your default browser, in a window of
+their own. With AnyCU's Chrome extension they work in a tab group in your window instead, also in tabs that aren't showing;
+the extension is added in Chrome's developer mode and asks for Chrome's `debugger` permission.
 
-- **Chrome with AnyCU's extension:** an agent's pages are a tab group of its own in your window, and it works there in
-  the background. It can also attach files, answer page dialogs, follow downloads, and list your other tabs and work in
-  one. You can give it a window of its own instead.
-- **Chrome without the extension, Safari, Firefox:** the agent gets a browser window of its own. It closes when the agent
-  is done, unless you used it.
-
-The extension is not on the Chrome Web Store. AnyCU guides you through adding it, in Chrome's developer mode. It asks for
-Chrome's `debugger` permission, which is how it works in a tab that isn't showing, so Chrome shows a "started debugging this
-browser" bar while an agent works there.
-
-**Permissions.** AnyCU needs control of your apps (macOS calls it Accessibility, or System & App Protection Override from
-macOS 27.3) and Screen Recording. From macOS 27.3, macOS shows five warnings before it allows control of all apps. You can
-also allow chosen apps only. Now and then macOS puts a notice of its own in front, that AnyCU "is requesting to bypass the
-system private window picker". macOS shows it for any app that takes pictures of windows without asking you to pick each
-one, which AnyCU does so that an agent can see the window it works in. It stays in front until you answer it.
+**Macs.** Apple silicon, macOS 26 or later.
 
 ## How it works
 
@@ -180,140 +156,31 @@ flowchart LR
 ```
 
 An agent starts a small bridge that holds no permissions and passes each call to the AnyCU app. The app checks its rules
-and asks you if it must. The engine then acts through Accessibility first; where that isn't enough, it posts clicks or
-keys to that one app. It reads a window as a list of its elements plus a screenshot from ScreenCaptureKit. After an
-action it reports what changed, or that nothing did. All of this runs on your Mac. What an agent reads goes to its model,
-as with everything else in its conversation. The core is Rust ([`crates/`](crates)), the app is
-SwiftUI ([`app/`](app)).
+and asks you if it must. The engine, AnyCU's own, then acts through Accessibility first; where that isn't enough, it posts
+clicks or keys to that one app. It reads a window as a list of its elements plus a screenshot, and after an action it reports
+what changed, or that nothing did. All of this runs on your Mac: no account, no analytics, no server. What an agent reads
+goes to its model, as with everything else in its conversation.
 
-The engine is AnyCU's own. On an M4 MacBook Air it reads a small window in about 8 ms, and a whole look with its picture
-takes about a tenth of a second. The whole app is 14 MB and uses about 0.3 % of one processor core while it waits.
-[docs/numbers.md](docs/numbers.md) has the command that measures this, every figure that was measured, and what the figures
-don't say.
+The core is Rust ([`crates/`](crates)), the app is SwiftUI ([`app/`](app)). Agents get [16 tools](docs/tools.md). The whole
+app is 14 MB, and a look at a window with its picture takes about a tenth of a second ([how that was measured](docs/numbers.md)).
 
-## The tools
-
-| Tool | What it does |
-| --- | --- |
-| `list_apps` | Lists the apps an agent may use |
-| `get_app_state` | Reads a window: its elements, numbered, and a screenshot |
-| `find` | Searches the whole window, rows off screen included, or lists a menu's commands |
-| `open_window` | Opens a window of the agent's own: a web page, a Finder folder or a new window |
-| `click` | Clicks an element or a point, or runs a menu bar command |
-| `set_value` | Sets a field, slider or checkbox, and reads it back |
-| `type_text` | Types text into a field |
-| `press_key` | Presses a key or a shortcut |
-| `paste` | Inserts text, Markdown or HTML, and puts your clipboard back |
-| `select` | Selects items in a list by name, or an option in a pop-up menu |
-| `select_text` | Selects text, or places the caret beside it |
-| `scroll` | Scrolls, or reads a page that loads as it scrolls to its end in one call |
-| `drag` | Drags from one element or point to another |
-| `perform_secondary_action` | Runs another accessibility action, such as Show Menu or Increment |
-| `wait_for` | Waits for something to appear or go, or for you to do a step |
-| `batch` | Runs up to 20 actions in order, each checked on its own |
+Its tests start real apps, connect the way an agent does, and then look at the app and the disk to see what happened.
+[docs/testing.md](docs/testing.md) names the check behind each promise on this page, on which macOS it ran, and what isn't tested.
 
 ## Limits
 
-- **Macs:** Apple silicon and macOS 26 or later only.
 - **Not a sandbox.** AnyCU's rules cover what an agent does through AnyCU. An agent with its own shell still has it.
-- **Not every terminal inside an app is recognised.** AnyCU asks before an agent types into the terminal of VS Code,
-  Cursor, Windsurf and most websites. In Xcode, Zed and JetBrains apps it depends on what the app says about its fields,
-  and commands run by a button or a menu don't ask. To rule it out, set the app to Blocked or See only in Settings → Apps.
-- **Risky buttons, most sign-ins and browser warnings are recognised by their English names.** A translated or icon-only
-  button may not ask.
-- **A password field is known by its markup.** A page that builds one as plain text can get past that.
-- **Canvases** (drawing areas, timelines, video) show few elements, so agents work there from the picture.
-- **A window you can't see.** While you are in a full-screen app or on another desktop, agents still read and use a window
-  of Chrome, another Chromium browser or an Electron app, but there is no picture of it: canvases can't be used there, a
-  page can't be scrolled, and nothing is done inside a frame of a page. A minimized window, and the windows of an app you
-  hid, can be read and have their fields filled, but take no click, key or scroll. Each page an agent opens in Chrome while
-  you are in a full-screen app shows you your desktop for a second or two. Every case, your own full-screen Chrome among
-  them: [docs/behaviour.md](docs/behaviour.md#browsers).
-- **Finder files can't be dragged in the background.** Agents copy and move them with menu commands.
-- **Finder is read whole in list view only.** In icon and gallery view Finder shows an agent just the items on screen. A
-  search in an icon or gallery view still counts and names the folder's other files, and tells the agent how to reach
-  one (scroll, or switch its window to list view); in column view an agent works with what is on screen.
-- **Pop-up windows** that a page opens can come to the front for a moment. AnyCU then gives the front back. Chrome
-  also stays in front for about half a second when an agent's action there fails halfway, and after an agent
-  opens a window from your own full-screen Chrome the result can say your window stayed when it left for a moment.
-- **Secrets are hidden by pattern.** Likely one-time codes, keys and card numbers are taken out of the text agents read.
-  This can miss some, and a screenshot shows what the window shows.
+- **Recognition is in English.** Risky buttons, most sign-ins and browser warnings are known by their English names. A
+  translated or icon-only button may not ask.
+- **Not every terminal inside an app is recognised**, and a password field is known by its markup.
+- **Secrets are hidden by pattern.** This can miss some, and a screenshot shows what the window shows.
+- **Chrome can come to the front for a moment** when a page opens a window, and for about half a second when an agent's
+  action there fails halfway. AnyCU then gives the front back.
+- **Some windows give less:** canvases, a window on another desktop or behind a full-screen app, Finder outside list view.
 - **Not notarized by Apple.** Releases are signed with AnyCU's own certificate.
 
-[SECURITY.md](SECURITY.md#known-limits) has the full list.
-
-## How it is tested
-
-Its tests start real apps, connect the way an agent does, and then look at the app and the disk to see what happened. Every
-suite passes on macOS 27, on a Mac of our own, with one check skipped and two set to what AnyCU does today
-([which, and why](docs/testing.md#what-isnt-tested)). Ten of them also run on GitHub's Macs, on macOS 26 and 27
-([the workflow](.github/workflows/real-apps.yml)), and passed there on both before 0.1.0 came out; the others (Excel, the
-Chrome extension, the installer, the update and working next to a person) were run on macOS 27 only, so macOS 26 is the
-less proven of the two. The code that reads what others write is fuzzed. A tool breaks the safety rules on purpose, to see that a test notices.
-[docs/testing.md](docs/testing.md) names the check behind each promise on this page, and what isn't tested.
-
-## Settings
-
-Set the mode, the access level of each app, the limit of each agent, Blocked websites, the Preview and the shortcuts.
-Touch ID can be required before any change that loosens a rule.
-[docs/settings.md](docs/settings.md) explains every setting. Settings → Advanced exports and imports them.
-
-## Update, verify, uninstall
-
-**Update.** AnyCU asks GitHub once a day whether there is a newer version and shows it in the menu. It installs one only
-when you choose to, after checking it the way the install command does: its checksum, then AnyCU's signature. It waits
-until your agents are done, then closes and opens again as the new version. A switch turns the daily check off. The
-install command also updates.
-
-**Verify.** In the folder with the files from [Releases](https://github.com/anycu/any-computer-use/releases/latest),
-`SHA256SUMS` included: check the checksum, then that GitHub built the file from this repository (this needs the
-[GitHub CLI](https://cli.github.com)), then who signed the installed app:
-
-```bash
-shasum -a 256 --ignore-missing -c SHA256SUMS
-gh attestation verify AnyCU.dmg --repo anycu/any-computer-use
-codesign --verify --deep --strict /Applications/AnyCU.app && codesign -d -r- /Applications/AnyCU.app
-```
-
-The last line must be exactly this:
-
-```
-designated => identifier "io.github.anycu.mac" and certificate leaf = H"82aaf162e11dd091f5639e553b9ae6100330290e"
-```
-
-[docs/releasing.md](docs/releasing.md#check-a-download) explains each check.
-
-**Uninstall.** Settings → Advanced → **Uninstall AnyCU…** disconnects every agent, removes what AnyCU wrote into other
-tools' settings, and moves the app to the Trash. Tick "Also delete my settings and activity" to delete those too. What
-remains is yours to remove: the `.anycu-backup` copies beside your agents' settings files, the extension in Chrome, and
-AnyCU in the two permission lists in System Settings → Privacy & Security.
-
-## FAQ
-
-### How is AnyCU different from the computer use built into ChatGPT, Codex or Claude?
-
-ChatGPT, Codex and Claude have computer use of their own, for their own assistant. AnyCU is a separate, open-source layer
-that any agent can use through MCP. Every agent connected to AnyCU gets the same tools, under the same rules and the same
-Stop all shortcut.
-
-### Is AnyCU safe to give these permissions?
-
-AnyCU's permissions let it read and control the apps on a Mac, so it is a real decision. AnyCU asks before what can't be
-undone, never types passwords, hides terminals and password managers from agents, and logs every action on the Mac. AnyCU
-is not a sandbox, and Apple has not checked it. The source code is public, its known limits are in
-[SECURITY.md](SECURITY.md#known-limits), and every release can be verified.
-
-### Does AnyCU send my data anywhere?
-
-AnyCU has no account, no analytics and no server. It runs on the Mac, and its only request of its own is the daily update
-check to GitHub, which can be turned off. What an agent reads through AnyCU goes to that agent's model provider, such as
-Anthropic or OpenAI.
-
-### How do I stop an agent?
-
-Press ⌃⌥⌘. to stop every agent that uses AnyCU, from any app, or ⌃⌥⌘P to pause them. The Preview and AnyCU's menu bar icon
-can stop one agent alone. A stopped agent can't use AnyCU again until you resume it or it restarts. What it already did is
-not undone.
+Every limit in full: [docs/limits.md](docs/limits.md) for what it can't do, [SECURITY.md](SECURITY.md#known-limits) for where
+its safety rules end.
 
 ## Where it is going
 
@@ -338,11 +205,8 @@ git clone https://github.com/anycu/any-computer-use && cd any-computer-use
 scripts/build-app.sh --install    # builds a release build and puts it in /Applications
 ```
 
-A build of your own is not signed with AnyCU's certificate. Without a signing identity of your own macOS asks for the
-permissions again after every build, and the Chrome extension can't connect to it. It also looks for updates like any
-copy, and an update replaces it with the official release: turn that off in Settings → General if you want to keep yours.
-
-[CONTRIBUTING.md](CONTRIBUTING.md) covers signing, tests and development builds.
+A build of your own is not signed with AnyCU's certificate, and an update replaces it with the official release unless you
+turn updates off. [CONTRIBUTING.md](CONTRIBUTING.md) covers signing, tests and development builds.
 
 ## Contributing and security
 
@@ -354,8 +218,6 @@ A security hole goes in none of them: [SECURITY.md](SECURITY.md) says how to rep
 To change the code, start with [CONTRIBUTING.md](CONTRIBUTING.md). The rules the code must keep are in
 [AGENTS.md](AGENTS.md), and how each feature behaves is in [docs/behaviour.md](docs/behaviour.md).
 
-## Licence and credits
+## Licence
 
-[MIT](LICENSE). AnyCU is made by Vansh ([@vanzsh](https://github.com/vanzsh)). Its background input techniques are adapted from
-[Cua Driver](https://github.com/trycua/cua) and [yabai](https://github.com/koekeishiya/yabai), both MIT. See
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). Made by Vansh ([@vanzsh](https://github.com/vanzsh)). [Third-party notices](THIRD_PARTY_NOTICES.md).
