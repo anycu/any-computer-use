@@ -17,7 +17,7 @@ permissions:
 jobs:
   changes:
     if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/needs-mac.yml
+    uses: ./.github/workflows/needs-mac.yml # zizmor: ignore[self-repository] a called workflow is read from this commit, not from files a step put there
     with:
       workflow: check.yml
   quick:
