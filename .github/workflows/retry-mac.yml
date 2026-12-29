@@ -32,7 +32,7 @@ jobs:
             local job
             for job in $(gh api "$api/actions/runs/$RUN/jobs" \
               --jq '.jobs[] | select(.conclusion == "cancelled" or .conclusion == "failure") | .id'); do
-              if gh api "$api/check-runs/$job/annotations" --jq '.[].message' | grep -q "was not acquired by Runner"; then
+              if grep -q "was not acquired by Runner" <<< "$(gh api "$api/check-runs/$job/annotations" --jq '.[].message')"; then
                 return 0
               fi
             done
