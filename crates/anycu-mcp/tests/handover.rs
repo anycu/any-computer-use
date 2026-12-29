@@ -130,7 +130,7 @@ fn text(answer: &Value) -> String {
 #[test]
 fn the_session_goes_on_in_the_new_program() {
     let mut t = start("renew", &in_an_app());
-    let init = json!({"protocolVersion": "2025-06-18", "capabilities": {},
+    let init = json!({"protocolVersion": "2025-06-18", "capabilities": {"elicitation": {}},
                       "clientInfo": {"name": "claude-code", "version": "2.1"}});
     t.say(&line(1, "initialize", init));
     assert_eq!(t.answer()["id"], 1);
@@ -139,6 +139,8 @@ fn the_session_goes_on_in_the_new_program() {
     t.say(&list(2));
     let (mut app, first) = t.apps.recv_timeout(LIMIT).unwrap();
     accept(&mut app, "old");
+    // The agent's app can show questions in its chat, which the new program says too (below).
+    assert_eq!(first["elicits"], true);
     let session = first["session"].as_str().unwrap().to_string();
     serve(&mut app, &format!("{session}:1"));
     assert_eq!(t.answer()["id"], 2);

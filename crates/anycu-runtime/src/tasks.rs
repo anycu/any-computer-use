@@ -1310,8 +1310,9 @@ mod tests {
                 crate::AskKind::Risky { critical: None },
                 "t",
                 "d",
+                false,
             );
-            (a, t.elapsed())
+            (a.0, t.elapsed())
         });
         card.recv().unwrap();
         rt.tick_tasks();

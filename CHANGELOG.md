@@ -5,6 +5,13 @@ All notable changes to AnyCU are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Answers in chat: AnyCU's questions can also be answered in the agent's own chat, in apps that support MCP elicitation. The first answer
+  counts, there or on the Mac. Off until you switch it on for an agent in Settings → Agents. Paying, sign-ins and
+  the other questions asked in every mode stay on the Mac.
+- An agent's app that shows progress now says when a call waits for your answer, and where you can give it.
+
 ## [0.1.0] - 2026-12-28
 
 The first public release of AnyCU: computer use for any agent, on Macs with Apple silicon and macOS 26 or

@@ -1192,7 +1192,7 @@ extension Entry {
         switch decision {
         case "ok": "checkmark.circle"
         case "failed": "exclamationmark.triangle"
-        case "refused", "declined", "stopped": "nosign"
+        case "refused", "declined", "declined, in the agent's chat", "stopped": "nosign"
         default: "hand.raised"
         }
     }
@@ -1213,7 +1213,7 @@ struct StepRow: View {
         switch entry.decision {
         case "ok": .green
         case "failed": .orange
-        case "refused", "declined", "stopped": .red
+        case "refused", "declined", "declined, in the agent's chat", "stopped": .red
         default: .secondary
         }
     }

@@ -61,7 +61,7 @@ as new as the file: it shows what changes before anything does.
 | Key | Default | What it does | Loosens | In the window |
 | --- | --- | --- | --- | --- |
 | `agents.new_agents` | `"ask"` | What happens when a program AnyCU hasn't seen makes its first call: `"ask"`, `"allow"` or `"refuse"`. | A step from `"refuse"` to `"ask"` to `"allow"` | Agents → A new program |
-| `agents.rules` | `{}` | The agents AnyCU knows: whether each is on (`enabled`), the most it may do (`max_tier`), and the program it is tied to (`identity`, `program`). Left out of an export unless you include it; a file that has it replaces the whole list. | A new agent, more access, another `identity`, or taking out an agent that was limited | Agents → Agents AnyCU knows |
+| `agents.rules` | `{}` | The agents AnyCU knows: whether each is on (`enabled`), the most it may do (`max_tier`), whether its chat may answer AnyCU's questions (`answers_in_chat`, off; never those asked in every mode), and the program it is tied to (`identity`, `program`). Left out of an export unless you include it; a file that has it replaces the whole list. | A new agent, more access, answers in chat, another `identity`, or taking out an agent that was limited | Agents → Agents AnyCU knows |
 | `agents.colors` | `{}` | The colour each agent keeps, by its place in AnyCU's list of colours. Left out of an export unless you include the agents. | No | No row: AnyCU sets it |
 | `agents.idle_end_seconds` | `10` | Ends a task after this many seconds without a call, for agents that don't say when their turn ends. | No | Advanced → End a task after a pause of |
 | `agents.hooked_idle_end_seconds` | `120` | The same for agents that do say so, in case they don't. | No | No row: set it in a file and import it |

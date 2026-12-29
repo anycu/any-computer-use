@@ -1083,6 +1083,39 @@ def blocked_frame(bench, log):
             "Frame (not read" in t and "framed status" not in t and is_one(found, 424, 204), f"{found} / {t[-600:]}")
 
 
+def answers_in_chat(bench, log):
+    """A question also goes to the agent's chat, whose answer counts; one about paying never goes there."""
+    sig = subprocess.run(["codesign", "-dv", T.BRIDGE], capture_output=True, text=True).stderr
+    if "Signature=adhoc" in sig:
+        skip("answers in chat", "a build signed ad hoc can't recognise its own bridge")
+        return
+    mcp = MCP(T.BRIDGE, client="chat-test", env={"ANYCU_SOCKET": os.path.join(os.path.dirname(log), "engine.sock")}, elicit="accept")
+    chat = Bench(mcp, int(bench.app.split(":")[1]), bench.user_front)
+    try:
+        mcp.call("list_apps")  # (Now AnyCU knows the agent.)
+        dev_command(log, {"cmd": "answers_in_chat"})
+        # The card on the Mac is answered after 4 s: the chat is first.
+        dev_command(log, {"cmd": "slow_answers"})
+        chat.call("open_window", url=bench.url + "moves.html", additional=True)
+        t, _ = chat.wait(lambda t: "moves status: ready" in t)
+        mcp.asked.clear()
+        r, err = chat.click(t, r'Button "Send message"')
+        t, _ = chat.wait(lambda t: "moves status: sent" in t, 3)
+        T.check("a question goes to the agent's chat too, and its yes lets the click go ahead",
+                not err and len(mcp.asked) == 1 and "Send message" in mcp.asked[0] and "moves status: sent" in t, f"{mcp.asked} / {r[:300]}")
+        rows = [json.loads(l) for f in glob.glob(os.path.join(os.path.dirname(log), "activity", "*.jsonl")) for l in open(f)]
+        said = [e["decision"] for e in rows if "Send message" in e.get("summary", "") and e["decision"].startswith("approved")]
+        T.check("…and Activity says where it was answered", said[-1:] == ["approved once, in the agent's chat"], str(said))
+        mcp.asked.clear()
+        cards = open(log).read().count("[approval] ")
+        r, err = chat.click(t, r'Button "Buy now"')
+        T.check("a question about paying is asked on the Mac only",
+                not mcp.asked and open(log).read().count("[approval] ") == cards + 1, f"{mcp.asked} / {r[:300]}")
+    finally:
+        dev_command(log, {"cmd": "quick_answers"})
+        mcp.close()
+
+
 def page_moved(bench, log):
     """A page that moves to a blocked site while the user looks at the approval card gets no input. (Last: it stays there.)"""
     dev_command(log, {"cmd": "block_site"})
@@ -1168,7 +1201,8 @@ def main():
         groups = {"run": lambda: run(bench, env, front), "signin": lambda: signin(bench, log), "paying": lambda: paying(bench, log),
                   "terminal": lambda: terminal(bench, log), "covers": lambda: covers(bench), "covers_left": lambda: covers_left(bench),
                   "big": lambda: big(bench, log), "completed": lambda: completed(bench), "two_windows": lambda: two_windows(bench),
-                  "blocked_frame": lambda: blocked_frame(bench, log), "page_moved": lambda: page_moved(bench, log)}
+                  "blocked_frame": lambda: blocked_frame(bench, log),
+                  "answers_in_chat": lambda: answers_in_chat(bench, log), "page_moved": lambda: page_moved(bench, log)}
         # ANYCU_CHROME_GROUPS="covers page_moved": only these, in this order (while working on them; a result of the suite is all of them).
         for name in os.environ.get("ANYCU_CHROME_GROUPS", "").split() or groups:
             # One group that can't go on (a page it couldn't read) is a failed check, not the end of the others.

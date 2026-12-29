@@ -170,6 +170,7 @@ struct SettingItem: Identifiable {
         .init(id: "other-agent", pane: .agents, title: "Any other agent", keywords: "mcp server json config harness snippet"),
         .init(id: "allow-new", pane: .agents, title: "A new program", keywords: "allow new agents unknown programs ask signature block"),
         .init(id: "agent-list", pane: .agents, title: "Agents AnyCU knows", keywords: "turn off disable most access limit forget signer"),
+        .init(id: "answers-in-chat", pane: .agents, title: "Answers in chat", keywords: "elicitation approve allow question card conversation reply agent app"),
         .init(id: "user-window", pane: .agents, title: "The window you're using", keywords: "focus keyboard coexist my window front"),
         .init(id: "same-window", pane: .agents, title: "Two agents, one window", keywords: "share wait busy conflict lease"),
         .init(id: "same-window-wait", pane: .agents, title: "Longest wait", keywords: "timeout busy window two agents"),
@@ -485,7 +486,7 @@ struct AgentsPane: View {
                 Section {
                     let names = (core.settings?.agents.rules ?? [:]).keys.sorted()
                     if names.isEmpty { Text("None yet").foregroundStyle(.secondary) }
-                    ForEach(names, id: \.self) { AgentRuleRow(name: $0) }
+                    ForEach(names, id: \.self) { AgentRuleRow(name: $0, first: $0 == names.first) }
                 } header: {
                     Text("Agents AnyCU knows").settingRow("agent-list")
                 } footer: {
@@ -536,9 +537,12 @@ struct AgentsPane: View {
     }
 }
 
-/// One agent's access: Off, or the most it may do. A single picker for `enabled` and `max_tier`.
+/// One agent's access: Off, or the most it may do. A single picker for `enabled` and `max_tier`. Below it, whether
+/// its chat may answer.
 struct AgentRuleRow: View {
     let name: String
+    /// The search leads to the first agent's switch.
+    let first: Bool
     private var core: Core { Core.shared }
     private var rule: Settings.AgentRule? { core.settings?.agents.rules[name] }
 
@@ -563,6 +567,23 @@ struct AgentRuleRow: View {
         .contextMenu {
             Button("Forget \(name)") { core.update { $0.agents.rules.removeValue(forKey: name) } }
         }
+        Toggle(isOn: Binding(
+            get: { rule?.answers_in_chat ?? false },
+            set: { on in core.update { $0.agents.rules[name]?.answers_in_chat = on } }
+        )) {
+            Text("Answers in chat")
+            Text((noChat ? "Its app can't show questions in its chat. " : "")
+                + "Its app may show AnyCU's questions in its chat and pass on your answer. Paying, sign-ins and the other questions asked in every mode stay on this Mac. An agent that can run commands could answer for you.")
+        }
+        .accessibilityLabel("Answers in chat, \(name)")
+        .disabled(noChat && rule?.answers_in_chat != true)
+        .settingRow(first ? "answers-in-chat" : "answers-in-chat \(name)")
+    }
+
+    /// The agent is connected, and its app said that it can't show questions.
+    private var noChat: Bool {
+        let runs = core.runs.filter { $0.agent.lowercased() == name.lowercased() }
+        return !runs.isEmpty && !runs.contains { $0.elicits == true }
     }
 
     /// Who signed the program behind the agent, then the program: one form for all of them.

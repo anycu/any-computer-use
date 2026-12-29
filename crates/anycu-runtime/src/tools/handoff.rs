@@ -221,6 +221,7 @@ impl Hand<'_> {
             kind,
             title,
             detail,
+            false,
             Some(shows),
             &mut || watch.over(self.look(watch.searches())),
         );
@@ -254,7 +255,8 @@ impl Hand<'_> {
                 log("The sign-in form is gone.", "ok");
                 return Err(Stop::Done(format!("{who} and the sign-in form is gone.")));
             }
-            Ended::Answer(Answer::Deny) => {
+            // (A hand-off never goes to the chat.)
+            Ended::Answer(Answer::Deny) | Ended::InChat(_) => {
                 log("You said not now.", "declined");
                 "declined".to_string()
             }
@@ -848,6 +850,100 @@ mod tests {
         }
     }
 
+    /// What the policy tells apart (`chat_answers_only_what_autonomous_would_not_ask`) is what
+    /// goes to the chat.
+    #[test]
+    fn what_every_mode_asks_is_never_asked_in_the_chat() {
+        let (rt, run, cards) = answering(Some(Answer::AllowOnce));
+        rt.update_settings(|s| s.approvals.autonomy = anycu_policy::Autonomy::AskEveryStep);
+        let mut chat = crate::tests::chat(&rt, &run.id);
+        let app = anycu_engine::AppInfo {
+            name: "No Such App".into(),
+            bundle_id: "com.google.Chrome".into(),
+            pid: None,
+            path: None,
+            running: false,
+        };
+        let engine = rt.engine_for(&run.id);
+        let hand = window_hand(&rt, &run, &app, &app.name, &engine, &app.name);
+        let button = |label| on_page("AXButton", label);
+        let paste = TargetInfo {
+            paste: true,
+            ..on_page("AXMenuItem", "Paste")
+        };
+        // One question in the chat for each card; an empty one is asked on the Mac only.
+        let mut asked = |target: TargetInfo, text: Option<&str>, sign_in, pays, terminal| {
+            let r = authorize_to(
+                &rt,
+                &run,
+                &app.name,
+                &app.bundle_id,
+                text.map_or("click", |_| "type_text"),
+                Some(&target),
+                text,
+                None,
+                None,
+                None,
+                Some((&hand, Some(sign_in))),
+                pays,
+                terminal,
+            );
+            assert!(r.is_ok());
+            let c = chat();
+            assert_eq!(c.len(), std::mem::take(&mut *cards.lock().unwrap()).len());
+            assert!(!c.is_empty());
+            c
+        };
+        let no = Terminal::No;
+        for label in ["Delete account", "Next page"] {
+            let c = asked(button(label), None, false, None, no);
+            assert!(c[0].contains(label), "{c:?}");
+        }
+        let buys = Some(Pays {
+            name: "Buy",
+            presses: true,
+        });
+        let card = "4242 4242 4242 4242";
+        for (what, c) in [
+            ("paying", asked(button("Pay now"), None, false, None, no)),
+            (
+                "Return that pays",
+                asked(button("Name"), Some("a\n"), false, buys, no),
+            ),
+            ("a sign-in", asked(button("Sign in"), None, true, None, no)),
+            // Its card is about the risky button, and a yes to it submits the sign-in.
+            (
+                "a risky sign-in",
+                asked(button("Delete account"), None, true, None, no),
+            ),
+            (
+                "a card number",
+                asked(button("Name"), Some(card), false, None, no),
+            ),
+            (
+                "a terminal",
+                asked(button("Name"), Some("ls"), false, None, Terminal::Yes),
+            ),
+            ("the clipboard", asked(paste, None, false, None, no)),
+        ] {
+            assert!(c.iter().all(String::is_empty), "{what}: {c:?}");
+        }
+        // A card number sent in two calls: a yes from the chat to the first half doesn't clear the
+        // record, so the second half is asked about on the Mac.
+        let field = || on_page("AXTextField", "Number");
+        let c = asked(field(), Some("4242 4242 "), false, None, no);
+        assert!(!c[0].is_empty(), "{c:?}");
+        let c = asked(field(), Some("4242 4242"), false, None, no);
+        assert!(c.iter().all(String::is_empty), "{c:?}");
+        // `wait_for(user=…)`.
+        let kind = AskKind::HandOff {
+            can_continue: false,
+            asked: true,
+        };
+        assert!(hand.ask("wait_for", kind, "Choose a seat", "").is_err());
+        assert_eq!(chat(), [""]);
+    }
+
     #[test]
     fn a_yes_to_files_is_none_to_paying() {
         let effect = Effect {
@@ -1034,8 +1130,10 @@ mod tests {
                 "com.apple.Notes",
                 AskKind::Risky { critical: None },
                 "t",
-                "d"
-            ),
+                "d",
+                false
+            )
+            .0,
             Answer::Deny
         );
         let (rt, run, _) = answering(None);
@@ -1050,6 +1148,7 @@ mod tests {
             kind,
             "t",
             "d",
+            false,
             Some(Shows::Window(0, 0)),
             &mut || true,
         );

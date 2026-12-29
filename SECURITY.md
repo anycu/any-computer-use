@@ -90,6 +90,10 @@ These are how AnyCU works today. A report that only restates one is not new, but
   identity. Its cards name `anycu-mcp` as the program instead of the agent, it can't tell apart two programs that use the
   same agent name, and the Chrome extension can't connect to it. [CONTRIBUTING.md](CONTRIBUTING.md#signing-and-keeping-the-permissions)
   says how to make an identity.
+- **With "Answers in chat" on, the agent's program answers.** AnyCU can't tell whether a person typed the yes that an app
+  passes on from its chat. A hook, or an agent with a shell, can answer for you. That is why it is off until you
+  switch it on for an agent, and why the questions asked in every mode (paying, sign-ins, card numbers and keys, terminals,
+  your clipboard, files for a website, files opened in a browser, a new program) are asked on your Mac only.
 - **Settings are tamper-evident, not tamper-proof.** AnyCU signs its settings file and reverts outside edits,
   but the key is a file. A program that reads the key can sign its own settings. See
   [integrity.rs](crates/anycu-runtime/src/integrity.rs).

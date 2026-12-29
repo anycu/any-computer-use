@@ -69,6 +69,15 @@ fuzz_target!(|text: &str| {
             serde_json::to_value(&current).unwrap(),
             serde_json::to_value(new).unwrap(),
         );
+        // What an app may do: its rule, else the default.
+        let tier = |s: &Value, app: &str| {
+            let rules = s["apps"]["rules"].as_object().unwrap();
+            let rule = rules
+                .iter()
+                .find(|(k, _)| k.to_lowercase() == app.to_lowercase());
+            let t = rule.map_or(&s["apps"]["default_tier"], |(_, t)| t).clone();
+            serde_json::from_value::<Tier>(t).unwrap()
+        };
         // Each rule that changed is stricter or looser by itself, and said when it is looser.
         for c in i.changes.iter().filter(|c| !no_rule(&c.key)) {
             let (group, key) = c.key.split_once('.').unwrap();
@@ -77,8 +86,11 @@ fuzz_target!(|text: &str| {
             let one: Settings = serde_json::from_value(one).unwrap();
             let looser = current.loosenings(&one);
             let stricter = one.loosenings(&current);
+            // (A rule that gives an app what it had by default changes nothing for it.)
+            let apps = current.apps.rules.keys().chain(new.apps.rules.keys());
+            let same = c.key == "apps.rules" && apps.clone().all(|a| tier(&now, a) == tier(&old, a));
             assert!(
-                !looser.is_empty() || !stricter.is_empty(),
+                !looser.is_empty() || !stricter.is_empty() || same,
                 "{} changed unsaid: {text:?}",
                 c.key
             );
@@ -88,16 +100,8 @@ fuzz_target!(|text: &str| {
             );
         }
         // Every app that gets more is named, not only one of them.
-        let tier = |s: &Value, app: &str| {
-            let rules = s["apps"]["rules"].as_object().unwrap();
-            let rule = rules
-                .iter()
-                .find(|(k, _)| k.to_lowercase() == app.to_lowercase());
-            let t = rule.map_or(&s["apps"]["default_tier"], |(_, t)| t).clone();
-            serde_json::from_value::<Tier>(t).unwrap()
-        };
         for app in current.apps.rules.keys().chain(new.apps.rules.keys()) {
-            if tier(&now, app).level() > tier(&old, app).level() {
+            if tier(&now, app) > tier(&old, app) {
                 let said = format!("give agents more access to {app}").to_lowercase();
                 assert!(
                     i.loosens.iter().any(|l| l.to_lowercase() == said),

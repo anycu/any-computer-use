@@ -77,6 +77,7 @@ impl Link {
         version: &str,
         hook: bool,
         session: &str,
+        elicits: bool,
     ) -> Result<Link, NoLink> {
         let path = proto::socket_path();
         let stream = match UnixStream::connect(&path) {
@@ -123,6 +124,7 @@ impl Link {
             pid: std::process::id(),
             turn_end_hook: hook,
             session: session.to_string(),
+            elicits: Some(elicits),
         };
         link.send(&hello)?;
         match link.recv(&mut || {})? {
@@ -193,6 +195,33 @@ struct InFlight {
     cancelled: bool,
     /// Once it was sent: its operation, and the connection it went to.
     sent: Option<(String, UnixStream)>,
+    /// The card it waits on.
+    card: Option<Card>,
+}
+
+/// A question of AnyCU's, waiting for the user.
+struct Card {
+    ask: u64,
+    /// The request that shows it in the agent's chat, while that is unanswered.
+    chat: Option<String>,
+}
+
+impl InFlight {
+    /// What the agent hears with the progress of a call that waits for the user.
+    fn waits_for(&self) -> Option<&'static str> {
+        Some(match self.card.as_ref()?.chat {
+            Some(_) => "Waiting for your answer in this chat or on the Mac.",
+            None => "Waiting for your answer on the Mac.",
+        })
+    }
+}
+
+/// Whether the agent's app can show a question in its chat (the params of its `initialize`). An
+/// empty object means forms, as before there were modes.
+fn elicits(init: &Value) -> bool {
+    let e = init.pointer("/capabilities/elicitation");
+    e.and_then(Value::as_object)
+        .is_some_and(|e| e.is_empty() || e.contains_key("form"))
 }
 
 fn is_call(m: &Value) -> bool {
@@ -217,6 +246,50 @@ impl Inbox {
         }
     }
 
+    /// The call `op` waits on card `ask`. Returns the request that shows it in the agent's chat,
+    /// when it goes there. `n`: the call's number.
+    fn card_opens(&mut self, n: u64, op: &str, ask: u64, message: &str) -> Option<Value> {
+        let c = self.call.as_mut().filter(|c| !c.cancelled)?;
+        c.sent.as_ref().filter(|(o, _)| o == op)?;
+        // (An app that restarted counts its cards from 1 again; `n` keeps the id unique.)
+        let id = (!message.is_empty()).then(|| format!("anycu-ask-{n}-{ask}"));
+        c.card = Some(Card {
+            ask,
+            chat: id.clone(),
+        });
+        Some(
+            json!({"jsonrpc": "2.0", "id": id?, "method": "elicitation/create", "params": {
+            "mode": "form", "message": message,
+            "requestedSchema": {"type": "object", "properties": {}}}}),
+        )
+    }
+
+    /// Card `ask` (None: any) is gone. Returns what takes its question out of the agent's chat.
+    fn card_closes(&mut self, ask: Option<u64>) -> Option<Value> {
+        let card = &mut self.call.as_mut()?.card;
+        let gone = card.take_if(|c| ask.is_none_or(|a| a == c.ask))?;
+        Some(
+            json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {
+            "requestId": gone.chat?, "reason": "Answered or closed on the Mac"}}),
+        )
+    }
+
+    /// The agent's app answered request `m["id"]`: passed on when that is the open question.
+    fn answered(&mut self, m: &Value) {
+        if let Some(c) = &mut self.call
+            && let (Some(card), Some((_, to))) = (&mut c.card, &mut c.sent)
+            && card.chat.take_if(|id| m["id"] == id.as_str()).is_some()
+        {
+            // (An error is no answer, like "cancel".)
+            let action = m.pointer("/result/action").and_then(Value::as_str);
+            let answer = Request::Answered {
+                ask: card.ask,
+                action: action.unwrap_or("cancel").into(),
+            };
+            let _ = send(to, &answer);
+        }
+    }
+
     /// Takes what was read: whole lines are messages, the rest waits in `partial`.
     fn feed(&mut self, bytes: &[u8]) {
         for piece in bytes.split_inclusive(|b| *b == b'\n') {
@@ -232,8 +305,12 @@ impl Inbox {
         let Ok(msg) = serde_json::from_slice::<Value>(&std::mem::take(&mut self.partial)) else {
             return;
         };
-        // Notifications (no id) need no reply.
-        if msg.get("id").is_some() {
+        // Notifications (no id) need no reply, nor do answers to what the bridge asked.
+        if msg.get("method").is_none()
+            && (msg.get("result").is_some() || msg.get("error").is_some())
+        {
+            self.answered(&msg);
+        } else if msg.get("id").is_some() {
             self.queue.push_back(msg);
         } else if msg["method"] == "notifications/cancelled"
             && let Some(id) = msg.pointer("/params/requestId")
@@ -286,6 +363,7 @@ fn next_request(inbox: &Shared) -> Option<Value> {
                 request: m.clone(),
                 cancelled: false,
                 sent: None,
+                card: None,
             });
             return Some(m);
         }
@@ -397,8 +475,9 @@ impl Bridge {
     /// answers with the result it already has, lets the run in flight finish, or says the
     /// outcome is unknown; it never acts twice for one call. If AnyCU can't be
     /// reached again, the bridge says the outcome is unknown instead of guessing.
-    /// `waiting` runs every `PROGRESS_EVERY` until the reply comes.
-    fn call(&mut self, tool: &str, args: Value, waiting: &mut dyn FnMut()) -> Called {
+    /// `say` runs with each message for the agent, and with None every `PROGRESS_EVERY` until the
+    /// reply comes.
+    fn call(&mut self, tool: &str, args: Value, say: &mut dyn FnMut(Option<Value>)) -> Called {
         self.next += 1;
         let op = format!("{}:{}", self.session, self.next);
         let id = self.next;
@@ -424,6 +503,7 @@ impl Bridge {
                         &self.client_version,
                         self.hook,
                         &self.session,
+                        elicits(&self.init),
                     ) {
                         Err(e) if !e.stale && first_boot.is_some() && Instant::now() < give_up => {
                             std::thread::sleep(Duration::from_millis(250));
@@ -482,7 +562,27 @@ impl Bridge {
                     sent_ms: now_ms(),
                 })
             };
-            let reply = sent.and_then(|_| link.recv(waiting));
+            let reply = sent.and_then(|_| {
+                loop {
+                    let msg = match link.recv(&mut || say(None))? {
+                        Reply::Ask {
+                            ask,
+                            op_id,
+                            message,
+                        } => {
+                            let mut inbox = self.inbox.0.lock().unwrap();
+                            inbox.card_opens(id, &op_id, ask, &message)
+                        }
+                        Reply::AskDone { ask_done } => {
+                            self.inbox.0.lock().unwrap().card_closes(Some(ask_done))
+                        }
+                        reply => return Ok(reply),
+                    };
+                    if msg.is_some() {
+                        say(msg);
+                    }
+                }
+            });
             match reply {
                 Ok(Reply::Call {
                     mut content,
@@ -514,6 +614,11 @@ impl Bridge {
                     // never a second request.
                     self.link = None;
                     first_boot.get_or_insert(boot);
+                    // An answer counts only on the connection that asked.
+                    let msg = self.inbox.0.lock().unwrap().card_closes(None);
+                    if msg.is_some() {
+                        say(msg);
+                    }
                 }
             }
         }
@@ -760,14 +865,21 @@ fn serve(bridge: &mut Bridge, out: &mut impl Write, off: Option<&str>, structure
                 } else {
                     let token = params.pointer("/_meta/progressToken").cloned();
                     let mut progress = 0;
-                    let r = bridge.call(&name, arguments, &mut || {
-                        let cancelled =
-                            |b: &Inbox| b.call.as_ref().is_some_and(|c| c.cancelled);
-                        if let Some(t) = &token
-                            && !cancelled(&inbox.0.lock().unwrap())
-                        {
-                            progress += 1;
-                            let n = json!({"jsonrpc": "2.0", "method": "notifications/progress", "params": {"progressToken": t, "progress": progress}});
+                    let mut going = || {
+                        let b = inbox.0.lock().unwrap();
+                        let (t, call) = (token.as_ref()?, b.call.as_ref());
+                        if call.is_some_and(|c| c.cancelled) {
+                            return None;
+                        }
+                        progress += 1;
+                        let mut n = json!({"jsonrpc": "2.0", "method": "notifications/progress", "params": {"progressToken": t, "progress": progress}});
+                        if let Some(m) = call.and_then(InFlight::waits_for) {
+                            n["params"]["message"] = m.into();
+                        }
+                        Some(n)
+                    };
+                    let r = bridge.call(&name, arguments, &mut |msg| {
+                        if let Some(n) = msg.or_else(&mut going) {
                             let _ = writeln!(out, "{n}").and_then(|_| out.flush());
                         }
                     });
@@ -877,6 +989,10 @@ mod tests {
         serde_json::from_str(&l).unwrap_or(Value::Null)
     }
 
+    fn tell(app: &mut BufReader<UnixStream>, r: &Reply) {
+        writeln!(app.get_mut(), "{}", serde_json::to_string(r).unwrap()).unwrap();
+    }
+
     fn reply(app: &mut BufReader<UnixStream>, id: u64) {
         let r = Reply::Call {
             id,
@@ -884,7 +1000,16 @@ mod tests {
             is_error: false,
             meta: Value::Null,
         };
-        writeln!(app.get_mut(), "{}", serde_json::to_string(&r).unwrap()).unwrap();
+        tell(app, &r);
+    }
+
+    fn ask(app: &mut BufReader<UnixStream>, ask: u64, op: &str, message: &str) {
+        let r = Reply::Ask {
+            ask,
+            op_id: op.into(),
+            message: message.into(),
+        };
+        tell(app, &r);
     }
 
     #[test]
@@ -916,6 +1041,110 @@ mod tests {
         assert_eq!(read(&mut app)["op"], "call");
         drop(agent);
         assert_eq!(read(&mut app), json!({"op": "cancel", "op_id": "s:1"}));
+    }
+
+    #[test]
+    fn only_an_app_that_shows_forms_can_be_asked_in_its_chat() {
+        for (capabilities, yes) in [
+            (json!({}), false),
+            (json!({"elicitation": null}), false),
+            (json!({"elicitation": {}}), true),
+            (json!({"elicitation": {"form": {}, "url": {}}}), true),
+            (json!({"elicitation": {"url": {}}}), false),
+        ] {
+            assert_eq!(
+                elicits(&json!({ "capabilities": capabilities })),
+                yes,
+                "{capabilities}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_question_goes_to_the_chat_and_its_answer_back() {
+        let (mut agent, mut answers, mut app) = bridge();
+        writeln!(agent, "{}", call(1, Value::Null)).unwrap();
+        read(&mut app);
+        let answer = |id: &str, v: Value| {
+            let mut m = json!({"jsonrpc": "2.0", "id": id});
+            m.as_object_mut().unwrap().extend([("result".into(), v)]);
+            m
+        };
+        // One for another call is none of this one's.
+        ask(&mut app, 6, "s:9", "Not this call");
+        ask(&mut app, 7, "s:1", "Click “Send”?");
+        let shown = read(&mut answers);
+        assert_eq!(
+            shown,
+            json!({"jsonrpc": "2.0", "id": "anycu-ask-1-7", "method": "elicitation/create",
+                   "params": {"mode": "form", "message": "Click “Send”?",
+                              "requestedSchema": {"type": "object", "properties": {}}}})
+        );
+        // An unknown id is dropped, and so is a second answer: the next line AnyCU gets is the
+        // one for the next question.
+        for m in [
+            answer("anycu-ask-1-6", json!({"action": "accept"})),
+            answer("anycu-ask-1-7", json!({"action": "decline", "content": {}})),
+            answer("anycu-ask-1-7", json!({"action": "accept"})),
+        ] {
+            writeln!(agent, "{m}").unwrap();
+        }
+        assert_eq!(
+            read(&mut app),
+            json!({"op": "answered", "ask": 7, "action": "decline"})
+        );
+        // Answered in the chat, it isn't taken back there.
+        tell(&mut app, &Reply::AskDone { ask_done: 7 });
+        ask(&mut app, 8, "s:1", "Again?");
+        assert_eq!(read(&mut answers)["id"], "anycu-ask-1-8");
+        // An error is no answer.
+        let e = json!({"jsonrpc": "2.0", "id": "anycu-ask-1-8", "error": {"code": -1, "message": "no"}});
+        writeln!(agent, "{e}").unwrap();
+        assert_eq!(
+            read(&mut app),
+            json!({"op": "answered", "ask": 8, "action": "cancel"})
+        );
+        tell(&mut app, &Reply::AskDone { ask_done: 8 });
+        // Answered on the Mac: taken back, and an answer after that is dropped.
+        ask(&mut app, 9, "s:1", "And again?");
+        assert_eq!(read(&mut answers)["id"], "anycu-ask-1-9");
+        tell(&mut app, &Reply::AskDone { ask_done: 9 });
+        let gone = read(&mut answers);
+        assert_eq!(gone["method"], "notifications/cancelled");
+        assert_eq!(gone["params"]["requestId"], "anycu-ask-1-9");
+        let late = answer("anycu-ask-1-9", json!({"action": "accept"}));
+        writeln!(agent, "{late}").unwrap();
+        reply(&mut app, 1);
+        assert_eq!(read(&mut answers)["id"], 1);
+        writeln!(agent, "{}", call(2, Value::Null)).unwrap();
+        assert_eq!(read(&mut app)["op"], "call");
+    }
+
+    #[test]
+    fn progress_says_where_the_user_can_answer() {
+        let (mut agent, mut answers, mut app) = bridge();
+        writeln!(agent, "{}", call(1, json!({"progressToken": "t"}))).unwrap();
+        read(&mut app);
+        let mut says = |want: Option<&str>| {
+            // (Progress on its way from before is skipped.)
+            (0..20).any(|_| {
+                let p = read(&mut answers);
+                p["method"] == "notifications/progress" && p["params"]["message"].as_str() == want
+            })
+        };
+        assert!(says(None));
+        // One that stays on the Mac is no question in the chat.
+        ask(&mut app, 7, "s:1", "");
+        assert!(says(Some("Waiting for your answer on the Mac.")));
+        tell(&mut app, &Reply::AskDone { ask_done: 7 });
+        assert!(says(None));
+        ask(&mut app, 8, "s:1", "Click?");
+        assert!(says(Some(
+            "Waiting for your answer in this chat or on the Mac."
+        )));
+        let no = json!({"jsonrpc": "2.0", "id": "anycu-ask-1-8", "result": {"action": "cancel"}});
+        writeln!(agent, "{no}").unwrap();
+        assert!(says(Some("Waiting for your answer on the Mac.")));
     }
 
     #[test]

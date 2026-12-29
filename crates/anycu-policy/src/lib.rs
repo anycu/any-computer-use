@@ -1030,6 +1030,22 @@ impl<'a> Policy<'a> {
         Decision::Allow
     }
 
+    /// Whether the agent's chat may answer a question about this action: only when Autonomous would
+    /// ask nothing about it. The whole action is judged, not the one question, because a yes to one
+    /// can stand for another (a risky button that also submits a sign-in).
+    pub fn chat_may_answer(&self, c: &Check) -> bool {
+        let a = &self.settings.approvals;
+        // With one of these off the caller doesn't find out whether the action pays, signs in or
+        // goes into a terminal: it can't be told, so it stays on the Mac.
+        if !(a.ask_for_payments && a.ask_for_terminals && a.hand_off_sign_ins) {
+            return false;
+        }
+        let mut s = self.settings.clone();
+        s.approvals.autonomy = Autonomy::Autonomous;
+        s.approvals.ask_for_sensitive_text = true;
+        Policy::for_program(&s, self.program).check(c) == Decision::Allow
+    }
+
     /// The question about paying, or `None` when the action pays nothing. It asks whatever the
     /// app's tier or the autonomy, and `check` may ask about something else first (sensitive text,
     /// files, the clipboard): a yes to that is none to this, so the caller asks this one too.
@@ -2858,6 +2874,149 @@ mod tests {
             check(&auto, "x.app", Need::Click, Some(t("Place order"))),
             Decision::Allow
         );
+    }
+
+    #[test]
+    fn chat_answers_only_what_autonomous_would_not_ask() {
+        let base = |label| Check {
+            agent: "Codex",
+            bundle_id: "com.google.Chrome",
+            app_name: "Google Chrome",
+            need: Need::Click,
+            verb: "click",
+            target: Some(t(label)),
+            text: None,
+            key: None,
+            granted_this_run: false,
+            effect: None,
+            agent_clipboard: false,
+            dest: None,
+            site: None,
+            recent: None,
+            sign_in: Some(false),
+            pays: None,
+            terminal: Terminal::No,
+        };
+        let mut every_step = Settings::default();
+        every_step.approvals.autonomy = Autonomy::AskEveryStep;
+        // `check` asks about each of these.
+        let chat = |s: &Settings, c: &Check| {
+            let p = Policy::new(s);
+            assert!(matches!(p.check(c), Decision::Ask { .. }), "{c:?}");
+            p.chat_may_answer(c)
+        };
+        assert!(chat(&Settings::default(), &base("Delete account")));
+        assert!(chat(&every_step, &base("Next page")));
+        let typing = |text| Check {
+            need: Need::Type,
+            verb: "type",
+            text: Some(text),
+            ..base("Name")
+        };
+        assert!(chat(&every_step, &typing("Ada")));
+        let give = ["a.txt".to_string()];
+        let file = |dest, from_clipboard| FileEffect {
+            op: if from_clipboard {
+                FileOp::Copy
+            } else {
+                FileOp::Share
+            },
+            items: &give,
+            dest: Some(dest),
+            cross_volume: false,
+            src_volume: None,
+            dest_volume: None,
+            from_clipboard,
+        };
+        for (what, c) in [
+            ("paying", base("Place order")),
+            (
+                "Return that pays",
+                Check {
+                    pays: Some(Pays {
+                        name: "Place order",
+                        presses: true,
+                    }),
+                    ..typing("Ada\n")
+                },
+            ),
+            (
+                "a sign-in",
+                Check {
+                    sign_in: Some(true),
+                    ..base("Sign in")
+                },
+            ),
+            // Its own card is one about a risky button, and a yes to it submits the sign-in.
+            (
+                "a risky button of a sign-in",
+                Check {
+                    sign_in: Some(true),
+                    ..base("Delete account")
+                },
+            ),
+            ("a card number", typing("4242 4242 4242 4242")),
+            (
+                "a terminal",
+                Check {
+                    terminal: Terminal::Yes,
+                    ..typing("ls")
+                },
+            ),
+            (
+                "maybe a terminal",
+                Check {
+                    terminal: Terminal::Maybe,
+                    ..typing("ls")
+                },
+            ),
+            (
+                "the clipboard",
+                Check {
+                    target: Some(TargetDesc {
+                        role: "AXMenuItem",
+                        paste: true,
+                        ..t("Paste")
+                    }),
+                    ..base("Paste")
+                },
+            ),
+            (
+                "files on the clipboard",
+                Check {
+                    effect: Some(file("/tmp", true)),
+                    ..base("Paste Item")
+                },
+            ),
+            (
+                "files for a website",
+                Check {
+                    effect: Some(file("example.com", false)),
+                    ..base("Upload")
+                },
+            ),
+        ] {
+            for s in [&Settings::default(), &every_step] {
+                assert!(!chat(s, &c), "{what}");
+            }
+        }
+        // An app that asks first does so under Autonomous too.
+        let mut first = Settings::default();
+        first.apps.default_tier = Tier::Ask;
+        assert!(!chat(&first, &base("Next page")));
+        // A question that was turned off is no way around: what it would have told isn't known,
+        // and a card number is still one.
+        for off in [
+            |s: &mut Settings| s.approvals.ask_for_payments = false,
+            |s: &mut Settings| s.approvals.ask_for_terminals = false,
+            |s: &mut Settings| s.approvals.hand_off_sign_ins = false,
+        ] {
+            let mut s = every_step.clone();
+            off(&mut s);
+            assert!(!chat(&s, &base("Next page")));
+        }
+        every_step.approvals.ask_for_sensitive_text = false;
+        assert!(!chat(&every_step, &typing("4242 4242 4242 4242")));
     }
 
     #[test]

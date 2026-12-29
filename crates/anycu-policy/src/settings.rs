@@ -213,6 +213,9 @@ pub struct AgentRule {
     pub identity: Option<String>,
     /// The program behind it and its signer when it last connected, to show in Settings.
     pub program: String,
+    /// AnyCU's questions also go to this agent's chat, and the answer its app passes on counts
+    /// (never for what is asked in every mode: `Policy::chat_may_answer`).
+    pub answers_in_chat: bool,
 }
 
 impl Default for AgentRule {
@@ -222,6 +225,7 @@ impl Default for AgentRule {
             max_tier: Tier::Full,
             identity: None,
             program: String::new(),
+            answers_in_chat: false,
         }
     }
 }
@@ -808,6 +812,10 @@ impl Settings {
                 }
                 _ => {}
             }
+            let had = rule_for(&self.agents.rules, name).is_some_and(|old| old.answers_in_chat);
+            if r.answers_in_chat && !had {
+                out.push(format!("let {name} pass on your answers from its chat"));
+            }
         }
         for (name, old) in &self.agents.rules {
             match rule_for(&new.agents.rules, name) {
@@ -1227,6 +1235,20 @@ mod loosening_tests {
             let says: Vec<_> = says.into_iter().collect();
             assert_eq!(ask(was).loosenings(&ask(now)), says, "{was:?} → {now:?}");
         }
+        // Its chat may answer: also when it comes with a new rule (an imported file).
+        let chat = AgentRule {
+            answers_in_chat: true,
+            ..on.clone()
+        };
+        let ask = |r| with(r, NewAgents::Ask);
+        let says = "let A pass on your answers from its chat";
+        assert_eq!(ask(Some(&on)).loosenings(&ask(Some(&chat))), [says]);
+        assert!(
+            ask(None)
+                .loosenings(&ask(Some(&chat)))
+                .contains(&says.into())
+        );
+        assert!(ask(Some(&chat)).loosenings(&ask(Some(&on))).is_empty());
         // Where every new program is let in anyway, a rule for one loosens nothing.
         let allow = |r| with(r, NewAgents::Allow);
         assert!(allow(None).loosenings(&allow(Some(&on))).is_empty());
@@ -1392,6 +1414,16 @@ mod older_settings_tests {
                 now.keys().collect::<Vec<_>>(),
                 defaults.keys().collect::<Vec<_>>()
             );
+            // A field version 8's rules didn't have: off.
+            for r in now
+                .get_mut("agents.rules")
+                .unwrap()
+                .as_object_mut()
+                .unwrap()
+            {
+                let chat = r.1.as_object_mut().unwrap().remove("answers_in_chat");
+                assert_eq!(chat, Some(false.into()));
+            }
             for (key, default) in &defaults {
                 assert!(
                     new.contains(&key.as_str()) || now[key] != *default,
@@ -1538,6 +1570,7 @@ mod older_settings_tests {
             max_tier: tier,
             identity: id.map(str::to_string),
             program: String::new(),
+            answers_in_chat: false,
         };
         let migrated = |version, rules: &[(&str, AgentRule)]| {
             let mut s = Settings {
