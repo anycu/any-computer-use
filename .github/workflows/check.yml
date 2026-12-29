@@ -1,11 +1,14 @@
-# The quick checks of scripts/check.sh (fmt, rules, clippy, unit tests, the app's launch rules, the installer's wait), plus one unit test that is
-# too dangerous for a Mac someone works on. The end-to-end suites need a Mac with Accessibility and Screen Recording granted: real-apps.yml runs ten of them, the others stay local.
+# Everything a pull request needs a Mac for, in one job, so it waits for one of GitHub's few Macs once: the quick checks of
+# scripts/check.sh (fmt, rules, clippy, unit tests, the app's launch rules, the installer's wait), one unit test that is too
+# dangerous for a Mac someone works on, and the app built the way a contributor builds it (scripts/build-app.sh, signed ad hoc,
+# without secrets). The app is never started here: the end-to-end suites need a Mac with Accessibility and Screen Recording
+# granted. real-apps.yml runs ten of them, the others stay local.
 name: check
 on:
   push:
     branches: [v2, main]
     # All that the job reads, on one line: needs-mac.yml reads it too.
-    paths: ["crates/**", "app/**", "scripts/check.sh", "install.sh", "docs/settings.md", "tests/app/**", "tests/install/test_settle.sh", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".github/workflows/check.yml", ".github/workflows/needs-mac.yml"]
+    paths: ["crates/**", "app/**", "extension/**", "design/icon/**", "LICENSE", "THIRD_PARTY_NOTICES.md", "scripts/check.sh", "scripts/build-app.sh", "scripts/dev-env.sh", "install.sh", "docs/settings.md", "tests/app/**", "tests/install/test_settle.sh", "Cargo.*", "rust-toolchain.toml", ".github/workflows/check.yml", ".github/workflows/needs-mac.yml"]
   # No path filter here: a required check that never starts blocks the pull request for ever. One that is skipped counts as passed.
   pull_request:
   workflow_dispatch:
@@ -20,16 +23,24 @@ jobs:
     uses: ./.github/workflows/needs-mac.yml # zizmor: ignore[self-repository] a called workflow is read from this commit, not from files a step put there
     with:
       workflow: check.yml
-  quick:
+  # The one required check that needs a Mac. Keep its name, and give it to no other job.
+  mac:
     needs: changes
     # On a pull request only when it touches `paths` above; also when that couldn't be told.
     if: ${{ !cancelled() && needs.changes.outputs.mac != 'false' }}
-    runs-on: macos-latest
-    timeout-minutes: 30
+    # The image and the Xcode of release.yml: what the app is developed with, and what builds the one people get.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+      - name: The extension's script and manifest
+        run: |
+          node --check extension/background.js
+          python3 -m json.tool extension/manifest.json > /dev/null
       # Installs the version rust-toolchain.toml pins.
       - run: rustup toolchain install
       - run: cargo fmt --all --check
@@ -44,3 +55,16 @@ jobs:
         run: swiftc -parse-as-library app/Sources/AnyCU/LaunchRules.swift tests/app/launch_rules.swift -o "$RUNNER_TEMP/launch-rules" && "$RUNNER_TEMP/launch-rules"
       - name: The installer's wait before it replaces a program
         run: tests/install/test_settle.sh
+      # (Not for a push to another branch than main: the pull request built it.)
+      - name: The app builds
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+        run: scripts/build-app.sh
+      - name: The bundle is whole
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+        run: |
+          contents=dist/AnyCU.app/Contents
+          plutil -lint "$contents/Info.plist"
+          test -x "$contents/MacOS/AnyCU"
+          test -x "$contents/MacOS/anycu-mcp"
+          diff -r extension "$contents/Resources/chrome-extension"
+          codesign --verify --deep --strict --verbose=2 dist/AnyCU.app
