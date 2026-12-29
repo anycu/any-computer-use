@@ -6,7 +6,7 @@ and [Limits](limits.md) says where recognition ends.
 
 **AnyCU asks before an agent does one of these, where it recognises it:**
 
-- sends or posts something, including Return in messaging apps and in multi-line text boxes on web pages, and the send shortcut of a mail app (in a mail app Return only starts a new line)
+- sends or posts something, including Return in messaging apps and in multi-line text boxes on web pages, and the send shortcut of a mail app (in the text of a mail Return only starts a new line; anywhere else in a mail app it asks)
 - pays, buys, subscribes or donates
 - deletes something for good (moving it to the Trash doesn't ask)
 - shares something, or presses a button such as Confirm, Merge or Deploy

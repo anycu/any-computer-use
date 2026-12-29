@@ -435,8 +435,10 @@ pub const MESSAGING_APPS: &[&str] = &[
     "com.linear",
 ];
 
-/// The mail apps among them (lower case). Return and a line break only start a new line of the
-/// message there: what sends is the Send button or the app's shortcut (`SEND_SHORTCUTS`).
+/// The mail apps among them (lower case). In the text of a message Return and a line break only
+/// start a new line there: what sends is the Send button or the app's shortcut (`SEND_SHORTCUTS`).
+/// Anywhere else in such an app Return is judged as in a messaging app: it can press "Send" in a
+/// sheet or run a command typed into a search field.
 const MAIL_APPS: &[&str] = &[
     "com.apple.mail",
     "com.microsoft.outlook",
@@ -444,8 +446,12 @@ const MAIL_APPS: &[&str] = &[
     "com.superhuman.electron",
 ];
 
-fn is_mail(bundle_id: &str) -> bool {
-    MAIL_APPS.contains(&bundle_id.to_lowercase().as_str())
+/// Whether the action goes into the text of a message in a mail app: a text of several lines that
+/// was found, and nothing else (no target, a pixel, a one-line field or a button isn't one).
+fn in_mail_text(c: &Check) -> bool {
+    MAIL_APPS.contains(&c.bundle_id.to_lowercase().as_str())
+        && c.target
+            .is_some_and(|t| t.identified && t.role == "AXTextArea")
 }
 
 /// Web browsers, by the start of their bundle id (lower case): where a warning page can be
@@ -1169,18 +1175,21 @@ impl<'a> Policy<'a> {
             ));
         }
         if a.ask_for_send_keys && self.is_messaging(c.bundle_id) {
-            let mail = is_mail(c.bundle_id);
-            let text_breaks = !mail
+            let body = in_mail_text(c);
+            let text_breaks = !body
                 && c.text.is_some_and(|t| {
                     t.chars()
                         .any(|ch| matches!(ch, '\n' | '\r' | '\u{2028}' | '\u{2029}'))
                 });
-            let key_sends = c.key.is_some_and(|k| is_send_key(c.bundle_id, k));
+            let key_sends = c.key.is_some_and(|k| match body {
+                true => is_send_shortcut(c.bundle_id, k),
+                false => is_send_key(c.bundle_id, k),
+            });
             if text_breaks || key_sends {
                 return Some(risky(
                     None,
                     format!("{} wants to send in {}", c.agent, c.app_name),
-                    if mail {
+                    if body {
                         "In this app, this shortcut sends the message."
                     } else {
                         "In this app, Return (or this shortcut) usually sends the message."
@@ -1194,6 +1203,7 @@ impl<'a> Policy<'a> {
         // (A terminal's hidden text area is one too, and has its own card.)
         if a.ask_for_send_keys
             && self.terminal_decision(c).is_none()
+            && !in_mail_text(c)
             && let Some(t) = c.target
             && t.in_web
             && t.role == "AXTextArea"
@@ -1531,17 +1541,23 @@ const SEND_SHORTCUTS: &[(&str, &[&str], &str)] = &[
 
 /// True if `k` sends a message in this app (Return, or an app's send shortcut).
 pub fn is_send_key(bundle_id: &str, k: &str) -> bool {
-    // (In a mail app Return only starts a new line.)
-    if is_return_key(k) && !is_mail(bundle_id) {
-        return true;
-    }
+    is_return_key(k) || is_send_shortcut(bundle_id, k)
+}
+
+/// True if `k` is this app's own shortcut for sending.
+fn is_send_shortcut(bundle_id: &str, k: &str) -> bool {
     let (mut mods, keys) = key_parts(k);
     mods.sort();
     let b = bundle_id.to_lowercase();
     SEND_SHORTCUTS.iter().any(|(app, m, key)| {
         let mut want: Vec<String> = m.iter().map(|x| x.to_string()).collect();
         want.sort();
-        *app == b && want == mods && keys.iter().any(|x| x == key)
+        // (Enter is Return here, as in `is_return_key`.)
+        *app == b
+            && want == mods
+            && keys
+                .iter()
+                .any(|x| x == key || (*key == "return" && x == "enter"))
     })
 }
 
@@ -2528,36 +2544,90 @@ mod tests {
             }),
             Decision::Ask { .. }
         ));
-        // A mail app: a draft of several lines and Return ask nothing, the send shortcut does.
+        // A mail app: in the text of a message several lines and Return ask nothing, the send
+        // shortcut does. Anywhere else in it they ask as before.
         s.apps
             .rules
             .insert("com.microsoft.Outlook".into(), Tier::Type);
         let p = Policy::new(&s);
+        let at = |role: &'static str, identified, in_web| {
+            Some(TargetDesc {
+                role,
+                label: "",
+                secure: false,
+                identified,
+                in_web,
+                paste: false,
+            })
+        };
         let mail = Check {
             bundle_id: "com.microsoft.Outlook",
             app_name: "Microsoft Outlook",
             ..base.clone()
         };
-        for (text, key) in [(Some("Hi,\n\nThanks.\r\n"), None), (None, Some("Return"))] {
-            assert_eq!(
-                p.check(&Check {
-                    text,
-                    key,
-                    ..mail.clone()
-                }),
-                Decision::Allow
-            );
-        }
-        match p.check(&Check {
-            text: None,
-            key: Some("cmd+Return"),
-            ..mail.clone()
-        }) {
-            Decision::Ask { detail, .. } => {
-                assert_eq!(detail, "In this app, this shortcut sends the message.")
+        let lines = (Some("Hi,\n\nThanks.\r\n"), None);
+        let ret = (None, Some("Return"));
+        for in_web in [false, true] {
+            let target = at("AXTextArea", true, in_web);
+            for (text, key) in [lines, ret, (None, Some("shift+enter"))] {
+                assert_eq!(
+                    p.check(&Check {
+                        text,
+                        key,
+                        target,
+                        ..mail.clone()
+                    }),
+                    Decision::Allow,
+                    "{text:?} {key:?} {in_web}"
+                );
             }
-            d => panic!("{d:?}"),
+            for key in ["cmd+Return", "enter+command"] {
+                match p.check(&Check {
+                    text: None,
+                    key: Some(key),
+                    target,
+                    ..mail.clone()
+                }) {
+                    Decision::Ask { detail, .. } => {
+                        assert_eq!(detail, "In this app, this shortcut sends the message.")
+                    }
+                    d => panic!("{key}: {d:?}"),
+                }
+            }
         }
+        // No target, a spot that wasn't identified, a one-line field (a command typed there),
+        // a button (Return presses "Send" in a sheet).
+        for target in [
+            None,
+            at("AXTextArea", false, false),
+            at("AXTextField", true, false),
+            at("AXButton", true, false),
+        ] {
+            for (text, key) in [lines, ret] {
+                assert!(
+                    matches!(
+                        p.check(&Check {
+                            text,
+                            key,
+                            target,
+                            ..mail.clone()
+                        }),
+                        Decision::Ask { .. }
+                    ),
+                    "{target:?} {text:?} {key:?}"
+                );
+            }
+        }
+        // And a chat app asks in its text box as ever.
+        assert!(matches!(
+            p.check(&Check {
+                text: None,
+                key: Some("Return"),
+                target: at("AXTextArea", true, false),
+                ..base.clone()
+            }),
+            Decision::Ask { .. }
+        ));
     }
 
     #[test]
@@ -3711,11 +3781,13 @@ mod tests {
         assert!(is_send_key("com.apple.mail", "d+shift+command"));
         assert!(!is_send_key("com.apple.mail", "cmd+d"));
         assert!(!is_send_key("com.apple.TextEdit", "cmd+shift+d"));
-        // A mail app: Return is a new line, the shortcut sends.
-        assert!(!is_send_key("com.microsoft.Outlook", "return"));
-        assert!(is_send_key("com.microsoft.Outlook", "return+cmd"));
-        assert!(!is_send_key("com.apple.mail", "cmd+return"));
-        assert!(is_send_key("com.tinyspeck.slackmacgap", "return"));
+        // A mail app's own shortcut, with Enter for Return too.
+        for k in ["cmd+return", "return+cmd", "cmd+enter", "Enter+Command"] {
+            assert!(is_send_shortcut("com.microsoft.Outlook", k), "{k}");
+            assert!(is_send_shortcut("com.superhuman.electron", k), "{k}");
+        }
+        assert!(!is_send_shortcut("com.microsoft.Outlook", "return"));
+        assert!(!is_send_shortcut("com.apple.mail", "cmd+return"));
         // Every spelling of a modifier is that modifier.
         for (one, others) in [
             ("cmd", &["command", "super", "meta"][..]),
