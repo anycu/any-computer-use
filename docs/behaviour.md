@@ -533,7 +533,8 @@ ones in `AGENTS.md`: read the section before you change that feature's code, and
   - Screen Recording, all versions: the switch in the upper list; "Later" when macOS offers "Quit & Reopen". If it still
     says Needed, the row has "Quit and Reopen AnyCU".
 - The socket `Hello` carries `PROTO` (both ways, default 0). A bridge of another version, or one whose file an update
-  replaced (its signature can't be checked any more), is refused with `stale: true`, and **replaces itself**
+  replaced (its signature can't be checked any more; once the old app is deleted macOS gives no path for it either, and a
+  running program without a path counts as one), is refused with `stale: true`, and **replaces itself**
   (`anycu-mcp/src/handover.rs`), so no agent has to be restarted after an update:
   - It `execv`s the file now at its own path: same process, same stdin and stdout, same arguments. Only a regular file at
     `<name>.app/Contents/MacOS/anycu-mcp`. The new program is a new connection, judged by the app like any other.

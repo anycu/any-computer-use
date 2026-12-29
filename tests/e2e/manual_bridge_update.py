@@ -5,11 +5,13 @@ Two *different* dev builds (scripts/build-app.sh), both signed with the same cer
 `--handover` in their bridge. They are copied to a scratch folder; the given ones are not touched.
 
 macOS's syspolicyd crashes, and the user is logged out, when a program's file goes soon after its start
-(AGENTS.md, Verify). So: every program has run for WAIT seconds before its file moves, it is moved by rename only,
-and nothing is deleted: the script prints the folder to delete later.
+(AGENTS.md, Verify). So: every program has run for WAIT seconds before its file moves, and it is moved by rename.
+Then the old app is deleted, as the installer does: macOS gives no path any more for a program whose file is deleted,
+and the app has to know the bridge all the same. The script prints the folder to delete later.
 It opens no window and only calls list_apps.
 """
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -56,6 +58,7 @@ try:
     stop(runtime)
     os.rename(app, app + ".old")
     os.rename(app + ".new", app)
+    shutil.rmtree(app + ".old")
     runtime = headless()
     text, _, err = bridge.call("list_apps")
     ok = not err and "AnyCU was updated" in text and bridge.p.poll() is None
