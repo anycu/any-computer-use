@@ -97,7 +97,7 @@ fuzz_target!(|text: &str| {
             serde_json::from_value::<Tier>(t).unwrap()
         };
         for app in current.apps.rules.keys().chain(new.apps.rules.keys()) {
-            if tier(&now, app).level() > tier(&old, app).level() {
+            if tier(&now, app) > tier(&old, app) {
                 let said = format!("give agents more access to {app}").to_lowercase();
                 assert!(
                     i.loosens.iter().any(|l| l.to_lowercase() == said),
