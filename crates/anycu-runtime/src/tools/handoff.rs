@@ -928,6 +928,13 @@ mod tests {
         ] {
             assert!(c.iter().all(String::is_empty), "{what}: {c:?}");
         }
+        // A card number sent in two calls: a yes from the chat to the first half doesn't clear the
+        // record, so the second half is asked about on the Mac.
+        let field = || on_page("AXTextField", "Number");
+        let c = asked(field(), Some("4242 4242 "), false, None, no);
+        assert!(!c[0].is_empty(), "{c:?}");
+        let c = asked(field(), Some("4242 4242"), false, None, no);
+        assert!(c.iter().all(String::is_empty), "{c:?}");
         // `wait_for(user=…)`.
         let kind = AskKind::HandOff {
             can_continue: false,

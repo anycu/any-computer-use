@@ -576,8 +576,11 @@ fn authorize_to(
                 detail,
             } => (kind, title, detail),
         };
-        // What was asked about is settled either way: an approved card doesn't ask again on its next chunk.
-        if kind != anycu_policy::AskKind::AppAccess {
+        let chat = policy.chat_may_answer(&check);
+        // What was asked about on the Mac is settled either way: an approved card doesn't ask again on
+        // its next chunk. A question the chat may answer settles nothing: its yes is the agent
+        // program's word, so what was sent stays on record and the next chunk is judged with it.
+        if kind != anycu_policy::AskKind::AppAccess && !chat {
             forget();
         }
         if let (anycu_policy::AskKind::HandOff { .. }, Some((h, _))) = (&kind, hand) {
@@ -586,7 +589,6 @@ fn authorize_to(
             continue;
         }
         let fresh = rt.run_info(&run.id).unwrap_or_else(|| run.clone());
-        let chat = policy.chat_may_answer(&check);
         let (answer, decision) = rt.ask(
             &fresh,
             app_name,

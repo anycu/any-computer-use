@@ -411,7 +411,8 @@ folders) and `ANYCU_TRACE=1` (step timings in the headless log); always scope te
   - Apply the same messaging-app and secure-field checks to `type_text`, `paste` and `set_value`.
   - In a browser (`policy::is_browser`, bundle id prefixes, so beta/dev/nightly builds count), what an agent sends to one
     target over several calls (text, single-key presses) is joined, last 256 characters (`tools::remember`), and the
-    sensitive-text and "thisisunsafe" rules judge it whole; an Ask or Deny clears it.
+    sensitive-text and "thisisunsafe" rules judge it whole; a Deny clears it, and so does a question asked on the Mac only
+    (one the chat may answer clears nothing: `Policy::chat_may_answer`).
 
 ## Conventions
 - Plain product names (no theatre words): Preview, Pause, Stop all, Blocked apps, Activity, Approvals.
