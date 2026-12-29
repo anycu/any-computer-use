@@ -90,6 +90,10 @@ decides safety or what people install ([CODEOWNERS](.github/CODEOWNERS)) take lo
 2. A test that fails without the change, if it alters behaviour or fixes a bug. This is a must.
 3. The matching section of [docs/behaviour.md](docs/behaviour.md) updated. Read it before you change that
    code: its rules are binding.
+4. A line under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md), if a person who uses AnyCU would notice the
+   change. It needs no version: [the release chooses the number](docs/releasing.md#which-number).
+5. One change in one pull request. It is merged by squash, so its title becomes the commit: say what changes, in
+   plain words.
 
 ## Rules that matter most
 

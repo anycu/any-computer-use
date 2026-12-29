@@ -38,6 +38,22 @@ scripts/release-setup.sh "$R"
 Keep a backup of the identity. `install.sh` accepts only its certificate, and macOS ties the user's permissions
 to it: a release signed with another one can't replace the installed app without asking for everything again.
 
+## Which number
+
+AnyCU follows [Semantic Versioning](https://semver.org). A version belongs to a release, not to a pull request:
+changes land on `main` under `## [Unreleased]` in `CHANGELOG.md`, and the number is chosen when a release is made,
+from what that section holds.
+
+| The release holds | Number | Example |
+|---|---|---|
+| Fixes only | patch | 0.1.0 → 0.1.1 |
+| A new feature, a new setting, or a change in how something behaves | minor | 0.1.1 → 0.2.0 |
+| A fix for a security hole or for lost work | patch, the same day | 0.2.0 → 0.2.1 |
+
+While the first number is 0, a minor release may also change behaviour people rely on; the changelog says so
+under "Changed". 1.0.0 comes once, when the promises in the README are ones the project keeps across releases.
+A version for testers is a pre-release: `0.2.0-beta.1`.
+
 ## Make a release
 
 1. Set `version` in `Cargo.toml` (`1.2.3`, or `1.2.3-beta.1`), run `cargo check` so `Cargo.lock` follows, and
