@@ -435,6 +435,19 @@ pub const MESSAGING_APPS: &[&str] = &[
     "com.linear",
 ];
 
+/// The mail apps among them (lower case). Return and a line break only start a new line of the
+/// message there: what sends is the Send button or the app's shortcut (`SEND_SHORTCUTS`).
+const MAIL_APPS: &[&str] = &[
+    "com.apple.mail",
+    "com.microsoft.outlook",
+    "com.readdle.smartemail-mac",
+    "com.superhuman.electron",
+];
+
+fn is_mail(bundle_id: &str) -> bool {
+    MAIL_APPS.contains(&bundle_id.to_lowercase().as_str())
+}
+
 /// Web browsers, by the start of their bundle id (lower case): where a warning page can be
 /// clicked through and where typed text goes to a website. Prefixes, so beta, dev, nightly and
 /// preview builds count too.
@@ -1156,16 +1169,23 @@ impl<'a> Policy<'a> {
             ));
         }
         if a.ask_for_send_keys && self.is_messaging(c.bundle_id) {
-            let text_breaks = c.text.is_some_and(|t| {
-                t.chars()
-                    .any(|ch| matches!(ch, '\n' | '\r' | '\u{2028}' | '\u{2029}'))
-            });
+            let mail = is_mail(c.bundle_id);
+            let text_breaks = !mail
+                && c.text.is_some_and(|t| {
+                    t.chars()
+                        .any(|ch| matches!(ch, '\n' | '\r' | '\u{2028}' | '\u{2029}'))
+                });
             let key_sends = c.key.is_some_and(|k| is_send_key(c.bundle_id, k));
             if text_breaks || key_sends {
                 return Some(risky(
                     None,
                     format!("{} wants to send in {}", c.agent, c.app_name),
-                    "In this app, Return (or this shortcut) usually sends the message.".into(),
+                    if mail {
+                        "In this app, this shortcut sends the message."
+                    } else {
+                        "In this app, Return (or this shortcut) usually sends the message."
+                    }
+                    .into(),
                 ));
             }
         }
@@ -1511,7 +1531,8 @@ const SEND_SHORTCUTS: &[(&str, &[&str], &str)] = &[
 
 /// True if `k` sends a message in this app (Return, or an app's send shortcut).
 pub fn is_send_key(bundle_id: &str, k: &str) -> bool {
-    if is_return_key(k) {
+    // (In a mail app Return only starts a new line.)
+    if is_return_key(k) && !is_mail(bundle_id) {
         return true;
     }
     let (mut mods, keys) = key_parts(k);
@@ -2507,6 +2528,36 @@ mod tests {
             }),
             Decision::Ask { .. }
         ));
+        // A mail app: a draft of several lines and Return ask nothing, the send shortcut does.
+        s.apps
+            .rules
+            .insert("com.microsoft.Outlook".into(), Tier::Type);
+        let p = Policy::new(&s);
+        let mail = Check {
+            bundle_id: "com.microsoft.Outlook",
+            app_name: "Microsoft Outlook",
+            ..base.clone()
+        };
+        for (text, key) in [(Some("Hi,\n\nThanks.\r\n"), None), (None, Some("Return"))] {
+            assert_eq!(
+                p.check(&Check {
+                    text,
+                    key,
+                    ..mail.clone()
+                }),
+                Decision::Allow
+            );
+        }
+        match p.check(&Check {
+            text: None,
+            key: Some("cmd+Return"),
+            ..mail.clone()
+        }) {
+            Decision::Ask { detail, .. } => {
+                assert_eq!(detail, "In this app, this shortcut sends the message.")
+            }
+            d => panic!("{d:?}"),
+        }
     }
 
     #[test]
@@ -3660,6 +3711,11 @@ mod tests {
         assert!(is_send_key("com.apple.mail", "d+shift+command"));
         assert!(!is_send_key("com.apple.mail", "cmd+d"));
         assert!(!is_send_key("com.apple.TextEdit", "cmd+shift+d"));
+        // A mail app: Return is a new line, the shortcut sends.
+        assert!(!is_send_key("com.microsoft.Outlook", "return"));
+        assert!(is_send_key("com.microsoft.Outlook", "return+cmd"));
+        assert!(!is_send_key("com.apple.mail", "cmd+return"));
+        assert!(is_send_key("com.tinyspeck.slackmacgap", "return"));
         // Every spelling of a modifier is that modifier.
         for (one, others) in [
             ("cmd", &["command", "super", "meta"][..]),
