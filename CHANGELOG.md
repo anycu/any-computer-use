@@ -12,6 +12,11 @@ All notable changes to AnyCU are recorded here. The format follows
   the other questions asked in every mode stay on the Mac.
 - An agent's app that shows progress now says when a call waits for your answer, and where you can give it.
 
+### Fixed
+
+- Connecting Codex no longer adds a second `tool_timeout_sec` to an entry that writes it as a table (`tool_timeout_sec.x = …`).
+  Codex could not load its config after that.
+
 ## [0.1.0] - 2026-12-28
 
 The first public release of AnyCU: computer use for any agent, on Macs with Apple silicon and macOS 26 or

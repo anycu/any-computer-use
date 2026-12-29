@@ -1120,6 +1120,19 @@ pub(crate) fn codex_with_limit(toml: &str, secs: u64) -> Option<String> {
         }
         at += line.len();
     }
+    // Written another way (`tool_timeout_sec.x = 1`, a table): a second one would stop Codex from loading its config.
+    let key = |l: &str| {
+        l.split('=')
+            .next()
+            .unwrap_or_default()
+            .contains("tool_timeout_sec")
+    };
+    if entry
+        .lines()
+        .any(|l| !l.trim_start().starts_with('#') && key(l))
+    {
+        return None;
+    }
     // After the header's line (which may end in a comment).
     let (head, rest) = toml.split_at(start + entry.find('\n').unwrap_or(entry.len()));
     Some(format!("{head}\ntool_timeout_sec = {secs}{rest}"))
@@ -1793,6 +1806,11 @@ mod tests {
             ("tool_timeout_sec=1_200\n", None),
             ("tool_timeout_sec = 600\n", None),
             ("tool_timeout_sec = \"?\"\n", None),
+            ("tool_timeout_sec  .5=45 # short\n", None),
+            (
+                "# tool_timeout_sec = 5\n",
+                Some("tool_timeout_sec = 600\n# tool_timeout_sec = 5\n"),
+            ),
         ] {
             assert_eq!(
                 codex_with_limit(&toml(before), 600),
