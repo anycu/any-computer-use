@@ -14,6 +14,8 @@ All notable changes to AnyCU are recorded here. The format follows
 
 ### Fixed
 
+- Writing a mail in Outlook, Mail, Spark or Superhuman no longer asks before every Return or pasted line break: in the
+  text of a mail they only start a new line. The Send button, the app's send shortcut and Return anywhere else in a mail app still ask.
 - Connecting Codex no longer adds a second `tool_timeout_sec` to an entry that writes it as a table (`tool_timeout_sec.x = …`).
   Codex could not load its config after that.
 
