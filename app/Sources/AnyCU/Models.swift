@@ -132,7 +132,7 @@ enum Autonomy: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .ask_every_step: "Agents ask before every action in an app. Looking doesn't ask."
         case .balanced: "Agents ask before what can't be undone, such as sending, paying or deleting for good. Recommended."
-        case .autonomous: "Agents ask only before what is asked in every mode (below). Blocked apps, blocked websites and password fields stay off-limits."
+        case .autonomous: "Agents ask only before what is asked in every mode (below), and you can answer those in the agent's chat too, except sign-ins. Blocked apps, blocked websites and password fields stay off-limits."
         }
     }
 }
@@ -228,7 +228,9 @@ struct Settings: Codable, Equatable {
         /// That program and its signer when it last connected (set by the core).
         var program: String = ""
         /// An answer its app passes on from its chat counts.
-        var answers_in_chat: Bool = false
+        var answers_in_chat: Bool = true
+        /// Also to what every mode asks, sign-ins aside. (Autonomous allows that without it.)
+        var answers_all_in_chat: Bool = false
     }
     struct Agents: Codable, Equatable {
         var new_agents: NewAgents

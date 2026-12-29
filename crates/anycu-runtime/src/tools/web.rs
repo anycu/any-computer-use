@@ -860,7 +860,8 @@ pub(super) fn site_ok(rt: &Runtime, run: &RunInfo, app: &AppInfo, url: &str) -> 
             "This agent hasn't been allowed on this website yet. \"Always allow\" stops asking for it."
         },
         // Autonomous asks about files, never about a website.
-        host != LOCAL_FILES,
+        host != LOCAL_FILES
+            || anycu_policy::Policy::new(&rt.settings()).chat_answers_all(&run.agent),
     );
     let gave_up = answer == Answer::Deny && rt.gave_up(&run.id);
     let why = format!("{} Nothing was done.", crate::GAVE_UP);
@@ -4267,7 +4268,10 @@ pub(super) fn act(
                     from_clipboard: false,
                     already_there: vec![],
                 };
-                authorize(
+                // (Whether the click signs in decides here only whether the chat may answer.)
+                let signs_in = anycu_policy::signs_in_with(&target.label)
+                    || submits_sign_in(rt, &t, judged, target.role == "AXButton", None);
+                authorize_to(
                     rt,
                     run,
                     &app.name,
@@ -4277,7 +4281,12 @@ pub(super) fn act(
                     None,
                     None,
                     Some(&effect),
+                    None,
+                    Some((&hand, Some(signs_in))),
+                    None,
+                    Terminal::No,
                 )
+                .map_err(Stop::text)
                 .and_then(|_| still_ready(rt, run, &t))?;
             }
             // What was checked is still what is there.
@@ -5162,7 +5171,7 @@ mod tests {
     }
 
     #[test]
-    fn the_chat_is_asked_about_websites_but_never_about_files_on_this_mac() {
+    fn the_chat_is_asked_about_files_on_this_mac_only_where_it_answers_every_question() {
         let (rt, run, app) = runtime("chat");
         let r2 = rt.clone();
         rt.set_listener(Some(std::sync::Arc::new(move |e: &crate::Event| {
@@ -5176,8 +5185,17 @@ mod tests {
         assert!(site_ok(&rt, &run, &app, "https://example.com/").is_ok());
         let asked = chat();
         assert!(asked[0].starts_with("Use example.com in "), "{asked:?}");
-        assert!(site_ok(&rt, &run, &app, "file:///etc/hosts").is_ok());
-        assert_eq!(chat(), [""]);
+        // Once is for the session, so each look at a file is a new one.
+        let mut file = || {
+            rt.inner.web.once.lock().unwrap().clear();
+            assert!(site_ok(&rt, &run, &app, "file:///etc/hosts").is_ok());
+            chat().concat()
+        };
+        assert_eq!(file(), "");
+        rt.update_settings(|s| s.approvals.autonomy = anycu_policy::Autonomy::Autonomous);
+        assert!(file().starts_with("Use files on this Mac in "));
+        rt.update_settings(|s| s.approvals.hand_off_sign_ins = false);
+        assert_eq!(file(), "");
     }
 
     #[test]

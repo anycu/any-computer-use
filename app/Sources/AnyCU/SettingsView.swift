@@ -171,6 +171,7 @@ struct SettingItem: Identifiable {
         .init(id: "allow-new", pane: .agents, title: "A new program", keywords: "allow new agents unknown programs ask signature block"),
         .init(id: "agent-list", pane: .agents, title: "Agents AnyCU knows", keywords: "turn off disable most access limit forget signer"),
         .init(id: "answers-in-chat", pane: .agents, title: "Answers in chat", keywords: "elicitation approve allow question card conversation reply agent app"),
+        .init(id: "answers-all-in-chat", pane: .agents, title: "Also paying and other questions asked in every mode", keywords: "answers in chat elicitation approve pay card number terminal clipboard files opt in autonomous"),
         .init(id: "user-window", pane: .agents, title: "The window you're using", keywords: "focus keyboard coexist my window front"),
         .init(id: "same-window", pane: .agents, title: "Two agents, one window", keywords: "share wait busy conflict lease"),
         .init(id: "same-window-wait", pane: .agents, title: "Longest wait", keywords: "timeout busy window two agents"),
@@ -538,7 +539,7 @@ struct AgentsPane: View {
 }
 
 /// One agent's access: Off, or the most it may do. A single picker for `enabled` and `max_tier`. Below it, whether
-/// its chat may answer.
+/// its chat may answer, and what.
 struct AgentRuleRow: View {
     let name: String
     /// The search leads to the first agent's switch.
@@ -568,17 +569,31 @@ struct AgentRuleRow: View {
             Button("Forget \(name)") { core.update { $0.agents.rules.removeValue(forKey: name) } }
         }
         Toggle(isOn: Binding(
-            get: { rule?.answers_in_chat ?? false },
+            get: { chat },
             set: { on in core.update { $0.agents.rules[name]?.answers_in_chat = on } }
         )) {
             Text("Answers in chat")
             Text((noChat ? "Its app can't show questions in its chat. " : "")
-                + "Its app may show AnyCU's questions in its chat and pass on your answer. Paying, sign-ins and the other questions asked in every mode stay on this Mac. An agent that can run commands could answer for you.")
+                + "Its app may show AnyCU's questions in its chat and pass on your answer. An agent that can run commands could answer for you.")
         }
         .accessibilityLabel("Answers in chat, \(name)")
-        .disabled(noChat && rule?.answers_in_chat != true)
+        .disabled(noChat && !chat)
         .settingRow(first ? "answers-in-chat" : "answers-in-chat \(name)")
+        Toggle(isOn: Binding(
+            get: { chat && (autonomous || rule?.answers_all_in_chat == true) },
+            set: { on in core.update { $0.agents.rules[name]?.answers_all_in_chat = on } }
+        )) {
+            Text("Also paying and other questions asked in every mode")
+            Text((!chat ? "Turn on Answers in chat first. " : autonomous ? "On because agents are set to Autonomous (Approvals). " : "")
+                + "A yes from its chat is that app's word that you answered. Sign-ins always stay on this Mac.")
+        }
+        .accessibilityLabel("Also paying and other questions asked in every mode, \(name)")
+        .disabled(!chat || autonomous)
+        .settingRow(first ? "answers-all-in-chat" : "answers-all-in-chat \(name)")
     }
+
+    private var chat: Bool { rule?.answers_in_chat ?? false }
+    private var autonomous: Bool { core.settings?.approvals.autonomy == .autonomous }
 
     /// The agent is connected, and its app said that it can't show questions.
     private var noChat: Bool {

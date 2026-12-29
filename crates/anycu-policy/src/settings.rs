@@ -9,8 +9,9 @@ use std::path::Path;
 
 /// 2: no first-use prompt for normal apps (default tier "See, click and
 /// type"); approvals only for irreversible actions. 5: new websites aren't asked about.
-/// 9: keys moved to the sections they belong to (`bring_up_to_date`).
-pub const SETTINGS_VERSION: u32 = 9;
+/// 9: keys moved to the sections they belong to (`bring_up_to_date`). 10: an agent's chat may
+/// answer questions unless the user turned that off.
+pub const SETTINGS_VERSION: u32 = 10;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -214,8 +215,11 @@ pub struct AgentRule {
     /// The program behind it and its signer when it last connected, to show in Settings.
     pub program: String,
     /// AnyCU's questions also go to this agent's chat, and the answer its app passes on counts
-    /// (never for what is asked in every mode: `Policy::chat_may_answer`).
+    /// (which questions: `Policy::chat_may_answer`).
     pub answers_in_chat: bool,
+    /// Also those asked in every mode, sign-ins aside. Autonomous allows that without it; it does
+    /// nothing while `answers_in_chat` is off.
+    pub answers_all_in_chat: bool,
 }
 
 impl Default for AgentRule {
@@ -225,7 +229,8 @@ impl Default for AgentRule {
             max_tier: Tier::Full,
             identity: None,
             program: String::new(),
-            answers_in_chat: false,
+            answers_in_chat: true,
+            answers_all_in_chat: false,
         }
     }
 }
@@ -812,9 +817,17 @@ impl Settings {
                 }
                 _ => {}
             }
-            let had = rule_for(&self.agents.rules, name).is_some_and(|old| old.answers_in_chat);
-            if r.answers_in_chat && !had {
+            // (An agent without a rule gets the defaults.)
+            let old = rule_for(&self.agents.rules, name)
+                .cloned()
+                .unwrap_or_default();
+            if r.answers_in_chat && !old.answers_in_chat {
                 out.push(format!("let {name} pass on your answers from its chat"));
+            }
+            if r.answers_all_in_chat && !old.answers_all_in_chat {
+                out.push(format!(
+                    "let {name} pass on your answers about paying and what else every mode asks from its chat"
+                ));
             }
         }
         for (name, old) in &self.agents.rules {
@@ -828,7 +841,7 @@ impl Settings {
                     }
                 }
                 // Forgetting an agent that was limited lets it back in as new.
-                None if !old.enabled || old.max_tier != Tier::Full => {
+                None if !old.enabled || old.max_tier != Tier::Full || !old.answers_in_chat => {
                     out.push(format!("remove the limits on {name}"))
                 }
                 None => {}
@@ -897,6 +910,13 @@ impl Settings {
         }
         if self.version < 8 {
             self.agents.bind_old_rules();
+        }
+        // v10: an agent's chat may answer AnyCU's questions unless the user turns that off. A
+        // user who asked to confirm every loosening turns it on themselves.
+        if self.version < 10 && self.approvals.require_auth_to_loosen {
+            for r in self.agents.rules.values_mut() {
+                r.answers_in_chat = false;
+            }
         }
         self.version = SETTINGS_VERSION;
         self.privacy.keep_days = self.privacy.keep_days.clamp(1, 365);
@@ -1235,20 +1255,30 @@ mod loosening_tests {
             let says: Vec<_> = says.into_iter().collect();
             assert_eq!(ask(was).loosenings(&ask(now)), says, "{was:?} → {now:?}");
         }
-        // Its chat may answer: also when it comes with a new rule (an imported file).
-        let chat = AgentRule {
-            answers_in_chat: true,
+        // Its chat may answer, which is the default: turned on again, or forgotten while off.
+        let no_chat = AgentRule {
+            answers_in_chat: false,
             ..on.clone()
         };
         let ask = |r| with(r, NewAgents::Ask);
         let says = "let A pass on your answers from its chat";
-        assert_eq!(ask(Some(&on)).loosenings(&ask(Some(&chat))), [says]);
+        assert_eq!(ask(Some(&no_chat)).loosenings(&ask(Some(&on))), [says]);
+        assert_eq!(ask(Some(&no_chat)).loosenings(&ask(None)), [limits]);
+        assert!(ask(Some(&on)).loosenings(&ask(Some(&no_chat))).is_empty());
+        // Every question: also when it comes with a new rule (an imported file).
+        let all = AgentRule {
+            answers_all_in_chat: true,
+            ..on.clone()
+        };
+        let says =
+            "let A pass on your answers about paying and what else every mode asks from its chat";
+        assert_eq!(ask(Some(&on)).loosenings(&ask(Some(&all))), [says]);
         assert!(
             ask(None)
-                .loosenings(&ask(Some(&chat)))
+                .loosenings(&ask(Some(&all)))
                 .contains(&says.into())
         );
-        assert!(ask(Some(&chat)).loosenings(&ask(Some(&on))).is_empty());
+        assert!(ask(Some(&all)).loosenings(&ask(Some(&on))).is_empty());
         // Where every new program is let in anyway, a rule for one loosens nothing.
         let allow = |r| with(r, NewAgents::Allow);
         assert!(allow(None).loosenings(&allow(Some(&on))).is_empty());
@@ -1397,6 +1427,24 @@ mod older_settings_tests {
             .collect()
     }
 
+    /// An update turns answers in chat on for the agents a file has, but not for a user who
+    /// asked to confirm every loosening, and never again once the file is of this version.
+    #[test]
+    fn an_update_turns_answers_in_chat_on_unless_every_loosening_is_confirmed() {
+        let file = |version: u32, confirm: bool, rule: &str| {
+            let text = format!(
+                r#"{{"version": {version}, "approvals": {{"require_auth_to_loosen": {confirm}}},
+                "agents": {{"rules": {{"Codex": {{"enabled": true{rule}}}}}}}}}"#
+            );
+            Settings::read(text.as_bytes()).unwrap().agents.rules["Codex"].answers_in_chat
+        };
+        assert!(file(9, false, ""));
+        assert!(!file(9, true, ""));
+        assert!(!file(9, false, r#", "answers_in_chat": false"#));
+        // Of this version: the user's own choice, whatever it is.
+        assert!(file(SETTINGS_VERSION, true, r#", "answers_in_chat": true"#));
+    }
+
     /// A lost value is a rule of the user's gone without a word. A key that moves in a later
     /// version: `bring_up_to_date` and `NOW`. A new setting version 8 didn't have: `new`.
     #[test]
@@ -1414,15 +1462,18 @@ mod older_settings_tests {
                 now.keys().collect::<Vec<_>>(),
                 defaults.keys().collect::<Vec<_>>()
             );
-            // A field version 8's rules didn't have: off.
+            // Fields version 8's rules didn't have: the first is on, unless the user asked to
+            // confirm every loosening (this file did), and the second off.
+            assert!(read.approvals.require_auth_to_loosen);
             for r in now
                 .get_mut("agents.rules")
                 .unwrap()
                 .as_object_mut()
                 .unwrap()
             {
-                let chat = r.1.as_object_mut().unwrap().remove("answers_in_chat");
-                assert_eq!(chat, Some(false.into()));
+                let r = r.1.as_object_mut().unwrap();
+                assert_eq!(r.remove("answers_in_chat"), Some(false.into()));
+                assert_eq!(r.remove("answers_all_in_chat"), Some(false.into()));
             }
             for (key, default) in &defaults {
                 assert!(
@@ -1569,8 +1620,7 @@ mod older_settings_tests {
             enabled: on,
             max_tier: tier,
             identity: id.map(str::to_string),
-            program: String::new(),
-            answers_in_chat: false,
+            ..Default::default()
         };
         let migrated = |version, rules: &[(&str, AgentRule)]| {
             let mut s = Settings {

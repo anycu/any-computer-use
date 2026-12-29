@@ -373,10 +373,12 @@ folders) and `ANYCU_TRACE=1` (step timings in the headless log); always scope te
   process: the `authorized` flag is trusted for that reason. From an agent the socket accepts only Hello, Call and Cancel,
   and Cancel can only stop a call of its own session (`TurnEnded`, `Browser` and `Answered` count only from the signed bridge,
   `Answered` only for a card its own call waits on).
-- **An answer from chat never counts for a question asked in every mode** (`AgentRule.answers_in_chat`, off; on is a
-  loosening). It is the agent program's claim, no proof of a person. `Policy::chat_may_answer` decides: only what Autonomous
-  would not ask, and what can't be told stays on the Mac. A new question goes to `Runtime::ask` with `chat: false` unless
-  that says yes; accept is Allow once.
+- **An answer from chat counts for a question asked in every mode only in Autonomous or by opt-in, and never for a sign-in.** It is
+  the agent program's claim, no proof of a person. `AgentRule.answers_in_chat` is on by default (on again after off is a
+  loosening); `answers_all_in_chat` is the opt-in (off; on is a loosening). `Policy::chat_may_answer` decides about the whole
+  action: yes for what Autonomous would not ask; for what every mode asks as risky only with `Policy::chat_answers_all`; no for
+  what is or may be a sign-in, and for what can't be told. A new question goes to `Runtime::ask` with `chat: false`
+  unless that says yes; hand-offs, new programs and an app's first use are the Mac's; accept is Allow once.
 - No operation while the Mac is locked, without exception.
 - Stop and pause act on the agent *process*: Stop holds every connection of that process (open ones and later ones,
   whatever name they report) until resumed or the process exits; a pause survives idle and turn ends. An idle end only
@@ -419,8 +421,9 @@ folders) and `ANYCU_TRACE=1` (step timings in the headless log); always scope te
   - Apply the same messaging-app and secure-field checks to `type_text`, `paste` and `set_value`.
   - In a browser (`policy::is_browser`, bundle id prefixes, so beta/dev/nightly builds count), what an agent sends to one
     target over several calls (text, single-key presses) is joined, last 256 characters (`tools::remember`), and the
-    sensitive-text and "thisisunsafe" rules judge it whole; a Deny clears it, and so does a question asked on the Mac only
-    (one the chat may answer clears nothing: `Policy::chat_may_answer`).
+    sensitive-text and "thisisunsafe" rules judge it whole; a refusal by the policy clears it, and so does the user's yes on the
+    Mac to the question about that text. Any other yes, one from the chat above all, clears nothing, and a call that was declined
+    leaves the record as it was before.
 
 ## Conventions
 - Plain product names (no theatre words): Preview, Pause, Stop all, Blocked apps, Activity, Approvals.

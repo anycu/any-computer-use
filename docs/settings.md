@@ -16,7 +16,7 @@ This file changes two settings and nothing else:
 
 ```json
 {
-  "version": 9,
+  "version": 10,
   "approvals": { "autonomy": "ask_every_step" },
   "privacy": { "keep_days": 1 }
 }
@@ -31,8 +31,8 @@ writing to it: a change from outside is put back within seconds, or ignored when
 ## After an update, and going back to an older version
 
 When an update changes the layout of the settings, AnyCU brings yours up to date and keeps the file from before next to the
-new one, as `settings.v8.json` for version 8. An older AnyCU doesn't read settings from a newer one: it keeps the file, as
-`settings.v9.json` for version 9, starts with its default settings and says so in Activity. A file AnyCU can't read is kept as
+new one, as `settings.v9.json` for version 9. An older AnyCU doesn't read settings from a newer one: it keeps the file, as
+`settings.v10.json` for version 10, starts with its default settings and says so in Activity. A file AnyCU can't read is kept as
 `settings.unreadable.json` in the same way. The files are in `~/Library/Application Support/AnyCU/v2`, and AnyCU never reads
 them by itself. To get your values back, choose the file in Settings → Advanced → **Import Settings…**, in an AnyCU at least
 as new as the file: it shows what changes before anything does.
@@ -61,7 +61,7 @@ as new as the file: it shows what changes before anything does.
 | Key | Default | What it does | Loosens | In the window |
 | --- | --- | --- | --- | --- |
 | `agents.new_agents` | `"ask"` | What happens when a program AnyCU hasn't seen makes its first call: `"ask"`, `"allow"` or `"refuse"`. | A step from `"refuse"` to `"ask"` to `"allow"` | Agents → A new program |
-| `agents.rules` | `{}` | The agents AnyCU knows: whether each is on (`enabled`), the most it may do (`max_tier`), whether its chat may answer AnyCU's questions (`answers_in_chat`, off; never those asked in every mode), and the program it is tied to (`identity`, `program`). Left out of an export unless you include it; a file that has it replaces the whole list. | A new agent, more access, answers in chat, another `identity`, or taking out an agent that was limited | Agents → Agents AnyCU knows |
+| `agents.rules` | `{}` | The agents AnyCU knows: whether each is on (`enabled`), the most it may do (`max_tier`), whether its chat may answer AnyCU's questions (`answers_in_chat`, on), also those asked in every mode (`answers_all_in_chat`, off; Autonomous allows it without this; never a sign-in), and the program it is tied to (`identity`, `program`). Left out of an export unless you include it; a file that has it replaces the whole list. | A new agent, more access, either kind of answers in chat, another `identity`, or taking out an agent that was limited or had answers in chat off | Agents → Agents AnyCU knows |
 | `agents.colors` | `{}` | The colour each agent keeps, by its place in AnyCU's list of colours. Left out of an export unless you include the agents. | No | No row: AnyCU sets it |
 | `agents.idle_end_seconds` | `10` | Ends a task after this many seconds without a call, for agents that don't say when their turn ends. | No | Advanced → End a task after a pause of |
 | `agents.hooked_idle_end_seconds` | `120` | The same for agents that do say so, in case they don't. | No | No row: set it in a file and import it |
@@ -85,7 +85,7 @@ Apps are named by their bundle id, such as `"com.apple.Notes"`.
 
 | Key | Default | What it does | Loosens | In the window |
 | --- | --- | --- | --- | --- |
-| `approvals.autonomy` | `"balanced"` | How much agents do on their own: `"ask_every_step"`, `"balanced"` or `"autonomous"`. | A mode that asks less | Approvals → How much agents do on their own |
+| `approvals.autonomy` | `"balanced"` | How much agents do on their own: `"ask_every_step"`, `"balanced"` or `"autonomous"`. With the last, an agent's chat may also answer what every mode asks, except sign-ins. | A mode that asks less | Approvals → How much agents do on their own |
 | `approvals.ask_for_risky_buttons` | `true` | Balanced asks before clicks on buttons such as Send, Post, Delete and Share. | Turning it off | Approvals → Risky buttons |
 | `approvals.ask_for_send_keys` | `true` | Balanced asks before Return, or a line break in typed text, in messaging apps and in larger text boxes on web pages, and before the send shortcut of a mail app (in the text of a mail Return only starts a new line; anywhere else in a mail app it asks). | Turning it off | Approvals → Return in messaging and mail apps |
 | `approvals.ask_for_unknown_targets` | `true` | Balanced asks before a click when AnyCU can't tell what it will hit. A click on the sheet or slide itself in Excel and PowerPoint doesn't ask, because it only selects, unless the file is of a type that can hold macros (`policy::is_document_page`). | Turning it off | Approvals → Clicks on unlabeled spots |
@@ -150,4 +150,4 @@ Apps are named by their bundle id, such as `"com.apple.Notes"`.
 | `advanced.max_tree_nodes` | `1500` | The most elements of a window an agent reads at once: 100 to 10000. | No | No row: set it in a file and import it |
 | `advanced.efficient_mode` | `false` | Fewer tokens: a picture only when the agent asks for one, and at most 600 elements of a window. | No | Advanced → Pictures for agents |
 
-`version` is the version of the settings file, now 9. AnyCU sets it.
+`version` is the version of the settings file, now 10. AnyCU sets it.

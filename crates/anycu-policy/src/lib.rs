@@ -296,6 +296,12 @@ const SIGN_IN_WITH: &[&str] = &[
     "continue with facebook",
 ];
 
+/// Whether a control's name says it signs in with another account (`SIGN_IN_WITH`).
+pub fn signs_in_with(label: &str) -> bool {
+    let label = plain(label);
+    SIGN_IN_WITH.iter().any(|w| has_words(&label, w))
+}
+
 /// Whether a control's name holds a sign-in word (`SIGN_IN`).
 pub fn is_sign_in_label(label: &str) -> bool {
     let l = plain(label);
@@ -971,24 +977,8 @@ impl<'a> Policy<'a> {
         {
             return d;
         }
-        // Typing sensitive data into a web page hands it to the site: ask, naming what
-        // it is (masked) and where it goes, whatever the app's tier or the autonomy.
-        if c.need == Need::Type
-            && self.settings.approvals.ask_for_sensitive_text
-            && is_browser(c.bundle_id)
-            && let Some((what, money)) = c
-                .text
-                .and_then(redact::sensitive_in)
-                .or_else(|| c.recent.and_then(redact::sensitive_in))
-        {
-            return risky(
-                money.then_some(Critical::Money),
-                format!("{} wants to type {what} into {}", c.agent, c.app_name),
-                format!(
-                    "It would go to {}. Typing it into a page counts as sending it to the site.",
-                    c.dest.unwrap_or("the page in the browser")
-                ),
-            );
+        if let Some(d) = self.sensitive_text(c) {
+            return d;
         }
         if let Some(t) = c.target
             && c.need != Need::See
@@ -1025,10 +1015,7 @@ impl<'a> Policy<'a> {
         if hands && let Some(submits) = c.sign_in {
             let with_account = c.text.is_none()
                 && c.key.is_none_or(presses)
-                && button.is_some_and(|t| {
-                    let label = plain(t.label);
-                    SIGN_IN_WITH.iter().any(|w| has_words(&label, w))
-                });
+                && button.is_some_and(|t| signs_in_with(t.label));
             if submits || with_account {
                 return hand_off(true);
             }
@@ -1049,20 +1036,69 @@ impl<'a> Policy<'a> {
         Decision::Allow
     }
 
-    /// Whether the agent's chat may answer a question about this action: only when Autonomous would
-    /// ask nothing about it. The whole action is judged, not the one question, because a yes to one
-    /// can stand for another (a risky button that also submits a sign-in).
+    /// The question before sensitive data is typed into a web page, which hands it to the site. It
+    /// names what it is (masked) and where it goes, whatever the app's tier or the autonomy.
+    pub fn sensitive_text(&self, c: &Check) -> Option<Decision> {
+        if c.need != Need::Type
+            || !self.settings.approvals.ask_for_sensitive_text
+            || !is_browser(c.bundle_id)
+        {
+            return None;
+        }
+        let (what, money) = c
+            .text
+            .and_then(redact::sensitive_in)
+            .or_else(|| c.recent.and_then(redact::sensitive_in))?;
+        Some(risky(
+            money.then_some(Critical::Money),
+            format!("{} wants to type {what} into {}", c.agent, c.app_name),
+            format!(
+                "It would go to {}. Typing it into a page counts as sending it to the site.",
+                c.dest.unwrap_or("the page in the browser")
+            ),
+        ))
+    }
+
+    /// Whether the agent's chat may answer a question about this action (where
+    /// `AgentRule.answers_in_chat` is on). The whole action is judged, not the one question,
+    /// because a yes to one can stand for another (a risky button that also submits a sign-in).
+    /// One that is or may be a sign-in: never. One that Autonomous would not ask about: yes. One
+    /// that is asked about in every mode: only with `chat_answers_all`.
     pub fn chat_may_answer(&self, c: &Check) -> bool {
-        let a = &self.settings.approvals;
-        // With one of these off the caller doesn't find out whether the action pays, signs in or
-        // goes into a terminal: it can't be told, so it stays on the Mac.
-        if !(a.ask_for_payments && a.ask_for_terminals && a.hand_off_sign_ins) {
+        // (`sign_in: None` is an action that can't submit a form, so only its label counts.)
+        let signs_in =
+            c.sign_in == Some(true) || c.target.is_some_and(|t| t.secure || signs_in_with(t.label));
+        if signs_in || !self.tells_every_question() {
             return false;
         }
         let mut s = self.settings.clone();
         s.approvals.autonomy = Autonomy::Autonomous;
         s.approvals.ask_for_sensitive_text = true;
-        Policy::for_program(&s, self.program).check(c) == Decision::Allow
+        match Policy::for_program(&s, self.program).check(c) {
+            Decision::Allow => true,
+            Decision::Ask {
+                kind: AskKind::Risky { .. },
+                ..
+            } => self.chat_answers_all(c.agent),
+            _ => false,
+        }
+    }
+
+    /// Whether the agent's chat may also answer what is asked in every mode, sign-ins aside: in
+    /// Autonomous, or where the user opted the agent in.
+    pub fn chat_answers_all(&self, agent: &str) -> bool {
+        self.tells_every_question()
+            && (self.settings.approvals.autonomy == Autonomy::Autonomous
+                || self
+                    .agent_rule(agent)
+                    .is_some_and(|r| r.answers_all_in_chat))
+    }
+
+    /// With one of these off the caller doesn't find out whether an action pays, signs in or goes
+    /// into a terminal: it can't be told, so every question stays on the Mac.
+    fn tells_every_question(&self) -> bool {
+        let a = &self.settings.approvals;
+        a.ask_for_payments && a.ask_for_terminals && a.hand_off_sign_ins
     }
 
     /// The question about paying, or `None` when the action pays nothing. It asks whatever the
@@ -3014,7 +3050,7 @@ mod tests {
     }
 
     #[test]
-    fn chat_answers_only_what_autonomous_would_not_ask() {
+    fn chat_answers_what_every_mode_asks_only_in_autonomous_or_by_opt_in_and_never_a_sign_in() {
         let base = |label| Check {
             agent: "Codex",
             bundle_id: "com.google.Chrome",
@@ -3051,6 +3087,22 @@ mod tests {
             ..base("Name")
         };
         assert!(chat(&every_step, &typing("Ada")));
+        // What every mode asks: on the Mac, until the mode is Autonomous or the agent is opted in.
+        let opted_in = |mut s: Settings| {
+            let rule = AgentRule {
+                answers_all_in_chat: true,
+                ..Default::default()
+            };
+            s.agents.rules.insert("Codex".into(), rule);
+            s
+        };
+        let mut auto = Settings::default();
+        auto.approvals.autonomy = Autonomy::Autonomous;
+        let all = [
+            auto,
+            opted_in(Settings::default()),
+            opted_in(every_step.clone()),
+        ];
         let give = ["a.txt".to_string()];
         let file = |dest, from_clipboard| FileEffect {
             op: if from_clipboard {
@@ -3075,21 +3127,6 @@ mod tests {
                         presses: true,
                     }),
                     ..typing("Ada\n")
-                },
-            ),
-            (
-                "a sign-in",
-                Check {
-                    sign_in: Some(true),
-                    ..base("Sign in")
-                },
-            ),
-            // Its own card is one about a risky button, and a yes to it submits the sign-in.
-            (
-                "a risky button of a sign-in",
-                Check {
-                    sign_in: Some(true),
-                    ..base("Delete account")
                 },
             ),
             ("a card number", typing("4242 4242 4242 4242")),
@@ -3136,11 +3173,62 @@ mod tests {
             for s in [&Settings::default(), &every_step] {
                 assert!(!chat(s, &c), "{what}");
             }
+            for s in &all {
+                assert!(chat(s, &c), "{what}");
+                // One that also submits a sign-in, or may (the caller can't tell), stays.
+                let signs_in = Check {
+                    sign_in: Some(true),
+                    ..c
+                };
+                assert!(!chat(s, &signs_in), "{what}, and a sign-in");
+            }
         }
+        // A sign-in never goes there.
+        for (what, c) in [
+            (
+                "a sign-in",
+                Check {
+                    sign_in: Some(true),
+                    ..base("Sign in")
+                },
+            ),
+            // Its own card is one about a risky button, and a yes to it submits the sign-in.
+            (
+                "a risky button of a sign-in",
+                Check {
+                    sign_in: Some(true),
+                    ..base("Delete account")
+                },
+            ),
+            (
+                "text for a password field",
+                Check {
+                    target: Some(TargetDesc {
+                        secure: true,
+                        ..t("Password")
+                    }),
+                    ..typing("Ada")
+                },
+            ),
+            ("another account", base("Sign in with Google")),
+            (
+                "another account, on a button that also asks as risky",
+                base("Sign in with Google and pay now"),
+            ),
+        ] {
+            for s in all.iter().chain([&Settings::default(), &every_step]) {
+                let p = Policy::new(s);
+                assert!(p.check(&c) != Decision::Allow, "{what}");
+                assert!(!p.chat_may_answer(&c), "{what}");
+            }
+        }
+        // Without a rule nobody opted in.
+        assert!(!Policy::new(&Settings::default()).chat_answers_all("Codex"));
         // An app that asks first does so under Autonomous too.
         let mut first = Settings::default();
         first.apps.default_tier = Tier::Ask;
         assert!(!chat(&first, &base("Next page")));
+        assert!(!chat(&opted_in(first), &base("Next page")));
         // A question that was turned off is no way around: what it would have told isn't known,
         // and a card number is still one.
         for off in [
@@ -3151,6 +3239,11 @@ mod tests {
             let mut s = every_step.clone();
             off(&mut s);
             assert!(!chat(&s, &base("Next page")));
+            for mut s in all.clone() {
+                off(&mut s);
+                assert!(!chat(&s, &typing("4242 4242 4242 4242")));
+                assert!(!Policy::new(&s).chat_answers_all("Codex"));
+            }
         }
         every_step.approvals.ask_for_sensitive_text = false;
         assert!(!chat(&every_step, &typing("4242 4242 4242 4242")));

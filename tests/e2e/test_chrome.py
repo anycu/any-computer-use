@@ -1088,7 +1088,7 @@ def blocked_frame(bench, log):
 
 
 def answers_in_chat(bench, log):
-    """A question also goes to the agent's chat, whose answer counts; one about paying never goes there."""
+    """A question also goes to the agent's chat, whose answer counts; one about paying only by opt-in, a sign-in never."""
     sig = subprocess.run(["codesign", "-dv", T.BRIDGE], capture_output=True, text=True).stderr
     if "Signature=adhoc" in sig:
         skip("answers in chat", "a build signed ad hoc can't recognise its own bridge")
@@ -1115,6 +1115,23 @@ def answers_in_chat(bench, log):
         r, err = chat.click(t, r'Button "Buy now"')
         T.check("a question about paying is asked on the Mac only",
                 not mcp.asked and open(log).read().count("[approval] ") == cards + 1, f"{mcp.asked} / {r[:300]}")
+        dev_command(log, {"cmd": "answers_in_chat", "all": True})
+        chat.call("open_window", url=bench.url + "moves.html", additional=True)
+        t, _ = chat.wait(lambda t: "moves status: ready" in t)
+        mcp.asked.clear()
+        r, err = chat.click(t, r'Button "Buy now"')
+        t, _ = chat.wait(lambda t: "moves status: bought" in t, 3)
+        T.check("for an agent the user opted in, a question about paying goes to its chat too, and its yes lets the click go ahead",
+                not err and len(mcp.asked) == 1 and "Buy now" in mcp.asked[0] and "moves status: bought" in t, f"{mcp.asked} / {r[:300]}")
+        chat.call("open_window", url=bench.url + "signin.html", additional=True)
+        t, _ = chat.wait(lambda t: "signin status: waiting" in t)
+        chat.click(t, r'Button "Next"')
+        t, _ = chat.wait(lambda t: "password asked" in t, 3)
+        mcp.asked.clear()
+        handed = open(log).read().count("needs you to sign in |")
+        r, err = chat.click(t, r'Button "Sign in with Google"')
+        T.check("…and a sign-in is still asked on the Mac only",
+                not mcp.asked and open(log).read().count("needs you to sign in |") == handed + 1, f"{mcp.asked} / {r[:300]}")
     finally:
         dev_command(log, {"cmd": "quick_answers"})
         mcp.close()

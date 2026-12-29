@@ -796,24 +796,36 @@ ones in `AGENTS.md`: read the section before you change that feature's code, and
   While a card waits it says so (`message`; Answers in chat).
 
 ## Answers in chat
-- For an agent the user switched it on for (Settings → Agents, `answers_in_chat` in its rule), AnyCU asks a card's question
-  in the agent's chat too, with MCP elicitation. The first answer counts, from the chat or from the card. Off by default;
-  turning it on is a loosening.
+- AnyCU asks a card's question in the agent's chat too, with MCP elicitation. The first answer counts, from the chat or from
+  the card. On by default for every agent with a rule (Settings → Agents, `answers_in_chat`; a rule stored without the field
+  counts as on, except in a file from before settings version 10 with `approvals.require_auth_to_loosen` on: those rules start
+  off). Turning it on again is a loosening, and so is forgetting an agent it is off for. A program it is off for doesn't get
+  it back under a new name (`set_rule`). A program without a rule (one that can't be identified) is asked about on the Mac only.
 - **An answer from the chat is the agent program's word, no proof of a person.** A hook can give it, and so can a model with
   a shell that starts the bridge itself. Hence the rules below.
-- **The chat may answer only what Autonomous would not ask.** `Policy::chat_may_answer` runs the same check as if the mode
-  were Autonomous: when that asks or refuses anything about the action, the card stays on the Mac. The whole action is
-  judged, not the one question, because a yes to one can stand for another (a "Delete account" button that also submits a
-  sign-in). So these never go to the chat: paying, sign-ins, sensitive text, terminals, the user's clipboard, files for a
-  website, an app set to "Ask first". Nor do the cards that come from elsewhere: a new program, `wait_for(user=…)`, files on
-  this Mac opened in a browser (`Runtime::ask_card` refuses the kinds by name as well). A new website may go there.
+- **Which questions the chat may answer** is decided by `Policy::chat_may_answer`. It runs the same check as if the mode were
+  Autonomous. When that asks nothing about the action, the chat may answer. When that asks as risky (paying, sensitive
+  text, terminals, the user's clipboard, files for a website), it may only where `Policy::chat_answers_all` says so: the mode
+  is Autonomous, or the user opted the agent in (`answers_all_in_chat` in its rule, off; on is a loosening; it does nothing
+  while `answers_in_chat` is off). Files on this Mac opened in a browser follow `chat_answers_all` too. A new website may
+  always go there. An app set to "Ask first" stays on the Mac.
+- **A sign-in is never answered in the chat.** The whole action is judged, not the one question, because a yes to one can
+  stand for another (a "Delete account" button that also submits a sign-in). So nothing about an action goes there when it submits
+  a sign-in form or may (`Check.sign_in` is yes, which is also what "can't tell whether a password field shows" gives for an
+  action that could submit one; Hand-offs says what counts), when its target is a password field, or when its control is named "Sign in with …". A click that gives files
+  to a website is judged for that too. `Runtime::ask_card` also refuses by name the kinds that are the Mac's: a hand-off
+  (`wait_for(user=…)` included), a new program and an app's first use.
 - While `approvals.ask_for_payments`, `ask_for_terminals` or `hand_off_sign_ins` is off, nothing goes to the chat: AnyCU then
-  doesn't find out whether an action pays, goes into a terminal or signs in, so it can't tell. Sensitive text stays on the
-  Mac whatever its switch says.
+  doesn't find out whether an action pays, goes into a terminal or signs in, so it can't tell. Only a new website still may.
+  Sensitive text counts as asked in every mode here, whatever its own switch says.
+- What an agent sent to one target over several calls stays on record (`tools::remember`) until the user says yes on the Mac
+  to the question about it, or the policy refuses. A yes to another question, or one from the chat, clears nothing. A call
+  that was declined, or given up on, leaves the record as it was before, because nothing of it was sent.
 - `accept` is Allow once, never "Always allow" (for a website: for this session, as on the card). `decline` is Don't allow.
   `cancel`, an error, no answer, or an answer after the card was answered or closed changes nothing: the card goes on.
 - An answer counts only from AnyCU's own bridge, checked by its signature, on the connection whose call waits on that card,
-  and only while the switch is on (`server.rs`, `Runtime::answer_in_chat`). A bridge that reconnects takes its question
+  and only while the switch is on (`server.rs`, `Runtime::answer_in_chat`). A card asked while the chat could answer every
+  question takes no answer from there once it can't. A bridge that reconnects takes its question
   back; the card on the Mac goes on. A build signed ad hoc can't recognise its bridge, so nothing goes to the chat there.
 - After a yes everything is checked again right before the input, as after a click on the card.
 - The message is the card's title and reason, with secrets hidden as in everything an agent reads, and "AnyCU also shows this on

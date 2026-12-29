@@ -243,11 +243,13 @@ fn apply_test_env(rt: &Runtime, headless: bool) {
                                 let _ = rt.set_settings(s);
                                 r#"{"ok":true}"#.into()
                             }
-                            // Every agent known so far may pass on answers from its chat.
+                            // Every agent known so far may pass on answers from its chat; with
+                            // "all", also to what every mode asks.
                             Some("answers_in_chat") => {
                                 let mut s = rt.settings();
                                 for r in s.agents.rules.values_mut() {
                                     r.answers_in_chat = true;
+                                    r.answers_all_in_chat = v["all"] == true;
                                 }
                                 let _ = rt.set_settings(s);
                                 r#"{"ok":true}"#.into()
