@@ -1,0 +1,64 @@
+# A required Mac job that got no machine is started again. GitHub has few free Macs and gives a waiting job up after about a
+# quarter of an hour ("The job was not acquired by Runner of type hosted"): without this, somebody has to press "Re-run".
+# A job that failed, or that a newer push replaced, is left as it is.
+name: retry-mac
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] it runs no code of the pull request, it only asks GitHub to start jobs again
+    workflows: [check, app]
+    types: [completed]
+concurrency:
+  group: retry-mac-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  retry:
+    if: contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          # GitHub says in a job's annotations that no machine took it.
+          lost() {
+            local job
+            for job in $(gh api "$api/actions/runs/$RUN/jobs" \
+              --jq '.jobs[] | select(.conclusion == "cancelled" or .conclusion == "failure") | .id'); do
+              if grep -q "was not acquired by Runner" <<< "$(gh api "$api/check-runs/$job/annotations" --jq '.[].message')"; then
+                return 0
+              fi
+            done
+            return 1
+          }
+          while :; do
+            read -r status conclusion attempt <<< "$(gh api "$api/actions/runs/$RUN" \
+              --jq '[.status, (.conclusion // "none"), (.run_attempt | tostring)] | join(" ")')"
+            if [ "$status" != completed ]; then
+              gh run watch "$RUN" --repo "$GITHUB_REPOSITORY" --interval 30 > /dev/null || true
+              continue
+            fi
+            case "$conclusion" in
+              failure | cancelled) ;;
+              *) echo "Attempt $attempt: $conclusion."; exit 0 ;;
+            esac
+            lost || { echo "Attempt $attempt: no job was lost for want of a Mac."; exit 0; }
+            if [ "$attempt" -ge 4 ]; then
+              echo "::warning title=No Mac::Four attempts got no Mac. Start the jobs again later."
+              exit 0
+            fi
+            # Not when the branch has a newer run: starting this one again would cancel that one.
+            newest="$(gh api -X GET "$api/actions/workflows/$WORKFLOW/runs" -f branch="$BRANCH" -f event="$EVENT" \
+              -f per_page=1 --jq '.workflow_runs[0].id')"
+            [ "$newest" = "$RUN" ] || { echo "Run $newest is newer."; exit 0; }
+            echo "Attempt $attempt got no Mac: starting its jobs again."
+            gh run rerun "$RUN" --repo "$GITHUB_REPOSITORY" --failed
+            sleep 60
+          done

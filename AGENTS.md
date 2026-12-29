@@ -55,9 +55,12 @@ source scripts/dev-env.sh     # sets CARGO_TARGET_DIR, DEVELOPER_DIR, ANYCU_DEV_
   Both jobs (`quick`, `build`) are required checks and need a Mac: for any other pull request they are skipped, which counts as
   passed (`needs-mac.yml` decides). The one `paths:` line of each workflow is the list: a new file the job reads goes into it.
   Keep the two job names, and give them to no other job.
-  `.github/workflows/real-apps.yml` runs end-to-end suites on GitHub's Macs (macOS 26 and 27), prepared by `tests/ci/mac.sh`: on
-  pushes to `main` that touch the code, weekly, by hand, and on a pull request only while it has the label `real-apps`.
-  `.github/workflows/fuzz.yml` fuzzes for a minute per target on a pull request that touches `crates/` or `fuzz/`, on one Mac and one Linux machine.
+  GitHub gives up a job that waits about a quarter of an hour for a Mac, and it has few: `.github/workflows/retry-mac.yml` starts
+  such a job of the two again (up to three times, never one that failed or that a newer push replaced), and nothing else may
+  ask for several Macs at once (`max-parallel: 1`) or for one at each merge.
+  `.github/workflows/real-apps.yml` runs end-to-end suites on GitHub's Macs (macOS 26 and 27), prepared by `tests/ci/mac.sh`:
+  every night, by hand, and on a pull request only while it has the label `real-apps`.
+  `.github/workflows/fuzz.yml` fuzzes `settings` for a minute on Linux on a pull request that touches `crates/` or `fuzz/`, and every target for ten minutes each night.
   `.github/workflows/site.yml` checks the website's links (`python3 tests/site/check.py`) and puts `site/` online.
   What is tested and what isn't, promise by promise: `docs/testing.md`; keep it true when a check is renamed or goes.
   `.github/workflows/lint.yml` checks the shell scripts, the workflows, the dependencies (`deny.toml`: licences, known

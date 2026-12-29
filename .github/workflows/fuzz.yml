@@ -1,17 +1,18 @@
-# Runs each target of fuzz/ (fuzz/README.md): a minute on a pull request, twenty every week or by hand.
+# Runs each target of fuzz/ (fuzz/README.md): ten minutes every night (or by hand, as long as you say), one machine at a time. A pull request
+# fuzzes the one target that needs no Mac, for a minute: GitHub has few free Macs, and its required checks need them.
 # An input that breaks one is kept as an artifact.
 name: fuzz
 on:
   pull_request:
     paths: ["crates/**", "fuzz/**", ".github/workflows/fuzz.yml"]
   schedule:
-    - cron: "17 4 * * 1"
+    - cron: "17 4 * * *"
   workflow_dispatch:
     inputs:
       seconds:
         description: Seconds for each target
         type: number
-        default: 1200
+        default: 600
 concurrency:
   group: fuzz-${{ github.ref }}
   cancel-in-progress: true
@@ -21,12 +22,12 @@ jobs:
   fuzz:
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
-        # All but `settings` need a Mac: their crates call macOS. A pull request takes one Mac for the five.
+        # All but `settings` need a Mac: their crates call macOS.
         include: >-
           ${{ fromJSON(github.event_name == 'pull_request' && '[
-          {"targets": "settings", "image": "ubuntu-latest"},
-          {"targets": "site redact agent_config markdown messages", "image": "macos-26"}
+          {"targets": "settings", "image": "ubuntu-latest"}
           ]' || '[
           {"targets": "settings", "image": "ubuntu-latest"},
           {"targets": "site", "image": "macos-26"},
@@ -40,7 +41,7 @@ jobs:
     env:
       NIGHTLY: nightly-2026-12-20
       TARGETS: ${{ matrix.targets }}
-      SECONDS_EACH: ${{ github.event_name == 'pull_request' && 60 || inputs.seconds || 1200 }}
+      SECONDS_EACH: ${{ github.event_name == 'pull_request' && 60 || inputs.seconds || 600 }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

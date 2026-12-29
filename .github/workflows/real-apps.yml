@@ -1,15 +1,17 @@
 # AnyCU at work on GitHub's own Macs, with nobody at the screen: the end-to-end suites in TextEdit, Calculator, Finder, Chrome and
 # Electron, on both versions of macOS it supports. Started by hand it also records tests/demo/record.py, the film on the website.
+# Every night, not at each merge, and one Mac at a time: GitHub has few free Macs and gives up a job that waits a quarter of an
+# hour for one, and the required checks of the next pull request need them first.
 name: real-apps
 on:
   push:
-    branches: [main, "ci/real-apps*"]
+    branches: ["ci/real-apps*"]
     paths: ["app/**", "crates/**", "fixtures/**", "tests/ci/**", "tests/demo/**", "tests/e2e/**", "Cargo.*", "rust-toolchain.toml", ".github/workflows/real-apps.yml"]
   # Only with the label `real-apps`, whatever the pull request touches.
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   schedule:
-    - cron: "17 5 * * 1"
+    - cron: "17 3 * * *"
   workflow_dispatch:
 concurrency:
   # Another label starts a run too, one that does nothing: in a group of its own, or it would cancel the suites.
@@ -48,6 +50,7 @@ jobs:
     needs: app-for-suites
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         os: [macos-26, xcode-27]
         suites: ["engine finder faults windows keyroute", "chrome unseen tabs", "session electron"]
