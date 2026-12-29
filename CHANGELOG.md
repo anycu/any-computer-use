@@ -8,8 +8,8 @@ All notable changes to AnyCU are recorded here. The format follows
 ### Added
 
 - Answers in chat: AnyCU's questions can also be answered in the agent's own chat, in apps that support MCP elicitation. The first answer
-  counts, there or on the Mac. Off until you switch it on for an agent in Settings → Agents. Paying, sign-ins and
-  the other questions asked in every mode stay on the Mac.
+  counts, there or on the Mac. On for every agent; Settings → Agents turns it off. With "Confirm with Touch ID to loosen a rule" on, the agents you already have, and new ones, start with it off. Paying and the other questions asked in every
+  mode go to the chat only in Autonomous, or for an agent you allow it for. Sign-ins and new programs always stay on the Mac.
 - An agent's app that shows progress now says when a call waits for your answer, and where you can give it.
 
 ### Fixed

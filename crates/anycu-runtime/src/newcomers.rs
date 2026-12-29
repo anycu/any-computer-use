@@ -87,7 +87,9 @@ impl Runtime {
 
     /// Makes the agent's rule, or binds the one it has that is bound to nobody (its limit stays).
     /// Never turned on for a program that is turned off under another name, nor when the rule is
-    /// turned off already; never made for a program that can't be identified.
+    /// turned off already; never made for a program that can't be identified. Nor may its chat
+    /// answer when the user turned that off for the program under another name, nor that of a new
+    /// rule for a user who confirms every loosening: they turn it on themselves.
     pub(crate) fn set_rule(&self, name: &str, identity: &str, program: &str, on: bool) {
         let bound = |r: &AgentRule| r.identity.as_deref().is_some_and(|i| !i.is_empty());
         if identity.is_empty() || rule_of(&self.settings(), name).is_some_and(|(_, r)| bound(r)) {
@@ -96,8 +98,11 @@ impl Runtime {
         self.update_settings(|s| {
             let on = on && !turned_off(s, identity);
             let key = rule_of(s, name).map_or(name.to_string(), |(k, _)| k.clone());
+            let chat = !has_rule(s, identity, |r| !r.answers_in_chat)
+                && (s.agents.rules.contains_key(&key) || !s.approvals.require_auth_to_loosen);
             let r = s.agents.rules.entry(key).or_default();
             r.enabled &= on;
+            r.answers_in_chat &= chat;
             r.identity = Some(identity.to_string());
             r.program = program.to_string();
         });
@@ -320,8 +325,13 @@ fn not_allowed(agent: &str) -> String {
 }
 
 fn turned_off(s: &Settings, identity: &str) -> bool {
+    has_rule(s, identity, |r| !r.enabled)
+}
+
+/// Whether a rule of this program, under any name, is one that `is`.
+fn has_rule(s: &Settings, identity: &str, is: fn(&AgentRule) -> bool) -> bool {
     let mut rules = s.agents.rules.iter();
-    !identity.is_empty() && rules.any(|(k, r)| !r.enabled && owner(k, r) == Some(identity))
+    !identity.is_empty() && rules.any(|(k, r)| is(r) && owner(k, r) == Some(identity))
 }
 
 #[cfg(test)]
@@ -657,6 +667,26 @@ mod tests {
             assert!(seen.lock().unwrap().is_empty(), "nobody is asked");
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    #[test]
+    fn a_new_name_gives_a_program_no_answers_in_chat_back() {
+        let (rt, dir) = rt("no-chat");
+        rt.update_settings(|s| s.agents.new_agents = NewAgents::Allow);
+        rt.start_run_from("Amp", "x", "/amp", "path:/amp");
+        rt.update_settings(|s| s.agents.rules.get_mut("Amp").unwrap().answers_in_chat = false);
+        rt.start_run_from("Renamed", "x", "/amp", "path:/amp");
+        rt.start_run_from("Other", "x", "/other", "path:/other");
+        let rules = rt.settings().agents.rules;
+        assert!(rules["Renamed"].enabled && !rules["Renamed"].answers_in_chat);
+        assert!(rules["Other"].answers_in_chat);
+        // A user who confirms every loosening turns it on themselves, for each new agent.
+        rt.update_settings(|s| s.approvals.require_auth_to_loosen = true);
+        rt.start_run_from("Late", "x", "/late", "path:/late");
+        let rules = rt.settings().agents.rules;
+        assert!(rules["Late"].enabled && !rules["Late"].answers_in_chat);
+        assert!(rules["Other"].answers_in_chat, "an agent they had keeps it");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

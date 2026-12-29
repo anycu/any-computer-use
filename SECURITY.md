@@ -91,9 +91,11 @@ These are how AnyCU works today. A report that only restates one is not new, but
   same agent name, and the Chrome extension can't connect to it. [CONTRIBUTING.md](CONTRIBUTING.md#signing-and-keeping-the-permissions)
   says how to make an identity.
 - **With "Answers in chat" on, the agent's program answers.** AnyCU can't tell whether a person typed the yes that an app
-  passes on from its chat. A hook, or an agent with a shell, can answer for you. That is why it is off until you
-  switch it on for an agent, and why the questions asked in every mode (paying, sign-ins, card numbers and keys, terminals,
-  your clipboard, files for a website, files opened in a browser, a new program) are asked on your Mac only.
+  passes on from its chat. A hook, or an agent with a shell, can answer for you. It is on by default for questions such as
+  sending, posting and deleting. In Autonomous, or for an agent you allow it for in Settings → Agents, it also covers paying,
+  card numbers and keys, terminals, your clipboard, files for a website and files opened in a browser: there, such a program can
+  approve its own payment. A sign-in AnyCU recognises and a new program are asked about on your Mac only. To have every
+  question answered on your Mac, turn off "Answers in chat" for each agent.
 - **Settings are tamper-evident, not tamper-proof.** AnyCU signs its settings file and reverts outside edits,
   but the key is a file. A program that reads the key can sign its own settings. See
   [integrity.rs](crates/anycu-runtime/src/integrity.rs).
@@ -113,7 +115,9 @@ These are how AnyCU works today. A report that only restates one is not new, but
   when a button such as "Subscribe" or "Donate" is on the page beside a form without a name.
 - **Sensitive text is recognised by its shape, in browsers only.** AnyCU asks before card numbers, IBANs, US Social Security
   numbers and common API key shapes are typed into a web page. It doesn't recognise passport numbers or addresses, and
-  it doesn't ask in other apps.
+  it doesn't ask in other apps. A number typed in pieces is recognised from the last 256 characters sent to that field: an
+  agent that types other text between the pieces and deletes it again, or sends the pieces in calls that run at the same
+  time, can get one past the question.
 - **A password field is known by its markup.** One that shows its text from the start, with nothing in its markup that says
   password, is read like any other text field. Without the Chrome extension only a field that the browser or app itself
   reports as a password field counts, and AnyCU remembers the last 256 it saw, for all agents together. An older one

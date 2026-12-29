@@ -850,10 +850,10 @@ mod tests {
         }
     }
 
-    /// What the policy tells apart (`chat_answers_only_what_autonomous_would_not_ask`) is what
+    /// What the policy tells apart (`chat_answers_what_every_mode_asks_only_in_autonomous_or_by_opt_in_and_never_a_sign_in`) is what
     /// goes to the chat.
     #[test]
-    fn what_every_mode_asks_is_never_asked_in_the_chat() {
+    fn what_every_mode_asks_goes_to_the_chat_only_by_opt_in_and_a_sign_in_never() {
         let (rt, run, cards) = answering(Some(Answer::AllowOnce));
         rt.update_settings(|s| s.approvals.autonomy = anycu_policy::Autonomy::AskEveryStep);
         let mut chat = crate::tests::chat(&rt, &run.id);
@@ -904,37 +904,55 @@ mod tests {
             presses: true,
         });
         let card = "4242 4242 4242 4242";
-        for (what, c) in [
-            ("paying", asked(button("Pay now"), None, false, None, no)),
-            (
-                "Return that pays",
-                asked(button("Name"), Some("a\n"), false, buys, no),
-            ),
-            ("a sign-in", asked(button("Sign in"), None, true, None, no)),
-            // Its card is about the risky button, and a yes to it submits the sign-in.
-            (
-                "a risky sign-in",
-                asked(button("Delete account"), None, true, None, no),
-            ),
-            (
-                "a card number",
-                asked(button("Name"), Some(card), false, None, no),
-            ),
-            (
-                "a terminal",
-                asked(button("Name"), Some("ls"), false, None, Terminal::Yes),
-            ),
-            ("the clipboard", asked(paste, None, false, None, no)),
-        ] {
-            assert!(c.iter().all(String::is_empty), "{what}: {c:?}");
+        for all in [false, true] {
+            rt.update_settings(|s| {
+                let rule = s.agents.rules.get_mut(&run.agent).unwrap();
+                rule.answers_all_in_chat = all;
+            });
+            for (what, c) in [
+                ("paying", asked(button("Pay now"), None, false, None, no)),
+                (
+                    "Return that pays",
+                    asked(button("Name"), Some("a\n"), false, buys, no),
+                ),
+                (
+                    "a card number",
+                    asked(button("Name"), Some(card), false, None, no),
+                ),
+                (
+                    "a terminal",
+                    asked(button("Name"), Some("ls"), false, None, Terminal::Yes),
+                ),
+                ("the clipboard", asked(paste.clone(), None, false, None, no)),
+            ] {
+                assert!(c.iter().all(|m| m.is_empty() != all), "{what}: {c:?}");
+            }
+            for (what, c) in [
+                ("a sign-in", asked(button("Sign in"), None, true, None, no)),
+                // Its card is about the risky button, and a yes to it submits the sign-in.
+                (
+                    "a risky sign-in",
+                    asked(button("Delete account"), None, true, None, no),
+                ),
+                (
+                    "a sign-in that pays",
+                    asked(button("Pay now"), None, true, None, no),
+                ),
+            ] {
+                assert!(c.iter().all(String::is_empty), "{what}: {c:?}");
+            }
+            // A card number sent in two calls: a yes to the first half doesn't clear the record,
+            // so the second half is asked about as one.
+            let field = || on_page("AXTextField", "Number");
+            let c = asked(field(), Some("4242 4242 "), false, None, no);
+            assert!(!c[0].is_empty(), "{c:?}");
+            let c = asked(field(), Some("4242 4242"), false, None, no);
+            assert!(c.iter().all(|m| m.is_empty() != all), "{c:?}");
+            assert!(!all || c[0].contains("a card number ending 4242"), "{c:?}");
+            // That was the user's own yes on the Mac, about the number: it doesn't ask again.
+            let c = asked(field(), Some(" "), false, None, no);
+            assert!(!c[0].contains("card number"), "{c:?}");
         }
-        // A card number sent in two calls: a yes from the chat to the first half doesn't clear the
-        // record, so the second half is asked about on the Mac.
-        let field = || on_page("AXTextField", "Number");
-        let c = asked(field(), Some("4242 4242 "), false, None, no);
-        assert!(!c[0].is_empty(), "{c:?}");
-        let c = asked(field(), Some("4242 4242"), false, None, no);
-        assert!(c.iter().all(String::is_empty), "{c:?}");
         // `wait_for(user=…)`.
         let kind = AskKind::HandOff {
             can_continue: false,
@@ -942,6 +960,54 @@ mod tests {
         };
         assert!(hand.ask("wait_for", kind, "Choose a seat", "").is_err());
         assert_eq!(chat(), [""]);
+    }
+
+    /// A card number typed in two calls, in Autonomous, answered from the chat: a no leaves what
+    /// was sent before on record, and a yes settles nothing.
+    #[test]
+    fn an_answer_from_the_chat_never_clears_what_was_sent() {
+        let (rt, run, cards) = answering(None);
+        rt.update_settings(|s| {
+            s.approvals.autonomy = anycu_policy::Autonomy::Autonomous;
+            s.approvals.timeout_seconds = 15;
+        });
+        let _chat = crate::tests::chat(&rt, &run.id);
+        for (text, action) in [
+            ("4242 4242 ", None),
+            ("4242 4242", Some("decline")),
+            ("4242 4242", Some("accept")),
+            (".", Some("accept")),
+        ] {
+            let (r2, id) = (rt.clone(), run.id.clone());
+            let answer = std::thread::spawn(move || {
+                if let Some(action) = action {
+                    crate::tests::until(|| {
+                        let open = r2.pending_approvals();
+                        open.iter().any(|p| r2.answer_in_chat(&id, p.id, action))
+                    });
+                }
+            });
+            let r = authorize_to(
+                &rt,
+                &run,
+                "Google Chrome",
+                "com.google.Chrome",
+                "type_text",
+                Some(&on_page("AXTextField", "Number")),
+                Some(text),
+                None,
+                None,
+                None,
+                None,
+                None,
+                Terminal::No,
+            );
+            answer.join().unwrap();
+            assert_eq!(r.is_ok(), action != Some("decline"), "{text:?}");
+            let c = std::mem::take(&mut *cards.lock().unwrap());
+            assert_eq!(c.len(), action.iter().len(), "{text:?}: {c:?}");
+            assert!(c.iter().all(|c| c.contains("a card number")), "{c:?}");
+        }
     }
 
     #[test]

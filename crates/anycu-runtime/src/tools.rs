@@ -500,16 +500,15 @@ fn authorize_to(
         (_, None, Some(k)) if k.chars().count() == 1 => Some(k),
         _ => None,
     };
-    let recent = piece
-        .filter(|_| anycu_policy::is_browser(bundle))
-        .and_then(|p| {
-            let at = target.map(|t| format!("{} {}", t.role, t.label));
-            remember(
-                RECENT.lock().unwrap().entry(ns.clone()).or_default(),
-                at.as_deref().unwrap_or(""),
-                p,
-            )
-        });
+    // (Added at once, so that a call running at the same time is judged with it.)
+    let sent = piece.filter(|_| anycu_policy::is_browser(bundle)).map(|p| {
+        let at = target.map(|t| format!("{} {}", t.role, t.label));
+        (at.unwrap_or_default(), p)
+    });
+    let recent = sent.as_ref().and_then(|(at, p)| {
+        let mut all = rt.inner.recent.lock().unwrap();
+        remember(all.entry(ns.clone()).or_default(), at, p)
+    });
     // (Reading the address takes a moment: only for the card that names it.)
     let is_pay = |l: &str| Policy::new(&rt.settings()).risk_of(l) == Some(anycu_policy::Risk::Pay);
     let site_now = || {
@@ -517,7 +516,7 @@ fn authorize_to(
             .and_then(|h| h.0.site())
     };
     let forget = || {
-        RECENT.lock().unwrap().remove(&ns);
+        rt.inner.recent.lock().unwrap().remove(&ns);
     };
     // The questions answered with yes so far (app access aside, which only opens the way).
     let mut answered: Vec<Decision> = vec![];
@@ -577,12 +576,6 @@ fn authorize_to(
             } => (kind, title, detail),
         };
         let chat = policy.chat_may_answer(&check);
-        // What was asked about on the Mac is settled either way: an approved card doesn't ask again on
-        // its next chunk. A question the chat may answer settles nothing: its yes is the agent
-        // program's word, so what was sent stays on record and the next chunk is judged with it.
-        if kind != anycu_policy::AskKind::AppAccess && !chat {
-            forget();
-        }
         if let (anycu_policy::AskKind::HandOff { .. }, Some((h, _))) = (&kind, hand) {
             h.ask(tool, kind, &title, &detail)?;
             answered.push(question);
@@ -599,6 +592,22 @@ fn authorize_to(
             chat,
         );
         let gave_up = answer == Answer::Deny && rt.gave_up(&run.id);
+        if answer == Answer::Deny {
+            // Nothing of this call was sent: its own piece leaves the record, and nothing else
+            // does (another call of the session may have added to it meanwhile).
+            if let Some((at, p)) = &sent
+                && let Some(rec) = rt.inner.recent.lock().unwrap().get_mut(&ns)
+            {
+                unremember(rec, at, p);
+            }
+        } else if decision != crate::CHAT_YES
+            && policy.sensitive_text(&check).as_ref() == Some(&question)
+        {
+            // Only the user's yes on the Mac to the question about it settles the record: an
+            // approved number doesn't ask again on the next chunk. A yes to another question, or
+            // one from the chat (the agent program's word), leaves what was sent on it.
+            forget();
+        }
         let why = if gave_up {
             format!(" {} Nothing was done.", crate::GAVE_UP)
         } else {
@@ -640,29 +649,87 @@ fn authorize_to(
     ))
 }
 
-/// What each session recently sent to each target in a browser: target → (text, calls).
-// shortcut: process-wide, never pruned per session (a few hundred bytes each); move into
-// `Runtime` if sessions get many.
-type Recent = std::collections::HashMap<String, (String, usize)>;
-static RECENT: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, Recent>>> =
-    std::sync::LazyLock::new(Default::default);
+/// What one session recently sent to each target in a browser: target → the pieces, one a call.
+pub(crate) type Recent = std::collections::HashMap<String, Vec<String>>;
 
-/// Adds `piece` sent to `target` to the session's record (the last 256 characters for each
-/// target; typing somewhere else in between does not start it again). The joined text once
-/// it holds more than one call, for the policy.
+/// The policy judges the last characters of what went to one target, this many.
+const RECENT_CHARS: usize = 256;
+
+/// Adds `piece` sent to `target` to the session's record (typing somewhere else in between does
+/// not start it again). The joined text once it holds more than one call, its last
+/// `RECENT_CHARS` characters, for the policy.
 fn remember(rec: &mut Recent, target: &str, piece: &str) -> Option<String> {
     // shortcut: past 8 targets the record starts again, keep the newest if forms get longer.
     if rec.len() >= 8 && !rec.contains_key(target) {
         rec.clear();
     }
     let r = rec.entry(target.to_string()).or_default();
-    r.0.push_str(piece);
-    r.1 += 1;
-    let n = r.0.chars().count();
-    if n > 256 {
-        r.0 = r.0.chars().skip(n - 256).collect();
+    // Older pieces go only while the ones before this piece still fill the window: this piece
+    // may be taken off again (`unremember`), and then they are what was sent.
+    let chars = |r: &[String]| r.iter().map(|p| p.chars().count()).sum::<usize>();
+    while r.len() > 1 && chars(&r[1..]) >= RECENT_CHARS {
+        r.remove(0);
     }
-    (r.1 > 1).then(|| r.0.clone())
+    r.push(piece.to_string());
+    let all = r.concat();
+    let n = all.chars().count();
+    (r.len() > 1).then(|| all.chars().skip(n.saturating_sub(RECENT_CHARS)).collect())
+}
+
+/// Takes a call's `piece` off what was sent to `target` again, for a call that sent nothing.
+/// Whatever other calls added, before or after it, stays.
+fn unremember(rec: &mut Recent, target: &str, piece: &str) {
+    if let Some(r) = rec.get_mut(target)
+        && let Some(i) = r.iter().rposition(|p| p == piece)
+    {
+        r.remove(i);
+        if r.is_empty() {
+            rec.remove(target);
+        }
+    }
+}
+
+#[cfg(test)]
+mod record_tests {
+    use super::*;
+
+    #[test]
+    fn a_declined_call_takes_only_its_own_piece_off_the_record() {
+        let mut rec = Recent::default();
+        assert_eq!(remember(&mut rec, "card", "4242 4242 "), None);
+        // The second half is declined: the first stays, and a retry is judged whole again.
+        let whole = remember(&mut rec, "card", "4242 4242");
+        assert_eq!(whole.as_deref(), Some("4242 4242 4242 4242"));
+        unremember(&mut rec, "card", "4242 4242");
+        assert_eq!(rec["card"], ["4242 4242 "]);
+        assert_eq!(remember(&mut rec, "card", "4242 4242"), whole);
+        // A call that ran meanwhile keeps what it added, also to another field.
+        let mut rec = Recent::default();
+        remember(&mut rec, "card", "1111 ");
+        remember(&mut rec, "card", "4242 4242 ");
+        remember(&mut rec, "name", "Ada");
+        unremember(&mut rec, "card", "1111 ");
+        assert_eq!(rec["card"], ["4242 4242 "]);
+        assert_eq!(rec["name"], ["Ada"]);
+        // The only piece of a field: the field leaves the record.
+        unremember(&mut rec, "name", "Ada");
+        assert!(!rec.contains_key("name"));
+        // A declined piece longer than the window pushes nothing out of it.
+        let mut rec = Recent::default();
+        remember(&mut rec, "card", "4242 4242 ");
+        let long = format!("{} 4242 4242 4242 4242", "x".repeat(300));
+        assert!(remember(&mut rec, "card", &long).is_some());
+        unremember(&mut rec, "card", &long);
+        assert_eq!(
+            remember(&mut rec, "card", "4242 4242").as_deref(),
+            Some("4242 4242 4242 4242")
+        );
+        // What is kept stays bounded: older pieces go once newer ones fill the window.
+        for _ in 0..50 {
+            remember(&mut rec, "card", &"y".repeat(100));
+        }
+        assert!(rec["card"].len() <= 5, "{}", rec["card"].len());
+    }
 }
 
 #[cfg(test)]

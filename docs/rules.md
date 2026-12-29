@@ -21,10 +21,11 @@ It also hands you every sign-in it recognises, and asks once before a program it
 \<agent\> use AnyCU?"). It doesn't ask which app or website an agent may use. A card without an answer for 5 minutes
 counts as no.
 
-**Answers in chat** (Settings → Agents, off for every agent). Switched on, an agent's app may also show AnyCU's question in
-its chat, and the first answer counts, there or on the card. What every mode asks stays on your Mac: paying,
-sign-ins, card numbers and keys, terminals, your clipboard, files for a website, files opened in a browser and a new program.
-A yes in the chat counts once, never as "Always allow".
+**Answers in chat** (Settings → Agents, on for every agent). An agent's app may also show AnyCU's question in its chat, and
+the first answer counts, there or on the card. What every mode asks stays on your Mac: paying, card numbers and keys,
+terminals, your clipboard, files for a website and files opened in a browser. Two things let the chat answer those too:
+Autonomous, and the second switch of an agent, which is off. Sign-ins and a new program are never answered in
+chat. A yes there counts once, never as "Always allow", and it is that app's word that you answered.
 
 **AnyCU never does these, whatever the mode and whatever you allowed:**
 

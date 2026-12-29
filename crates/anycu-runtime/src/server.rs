@@ -682,7 +682,7 @@ mod tests {
                 }
             })
         };
-        allow(false);
+        allow(true);
         // The run of the connection that comes next.
         let conn = |session: &str, bridge, elicits| {
             let had: Vec<_> = rt.runs().into_iter().map(|r| r.id).collect();
@@ -692,6 +692,7 @@ mod tests {
         };
         let (mut a, run) = conn("a", true, Some(true));
         let (mut b, _) = conn("b", true, Some(true));
+        allow(false);
         let card = |run: &crate::RunInfo, kind| {
             let (rt, run) = (rt.clone(), run.clone());
             std::thread::spawn(move || {
@@ -795,6 +796,25 @@ mod tests {
         h.join().unwrap();
         done(&mut a, id);
         allow(true);
+
+        // So is what let the chat answer a question that every mode asks.
+        let all = |on| {
+            rt.update_settings(|s| {
+                for r in s.agents.rules.values_mut() {
+                    r.answers_all_in_chat = on;
+                }
+            })
+        };
+        all(true);
+        let h = card(&run, risky());
+        let (id, _) = asked(&mut a);
+        all(false);
+        say(&mut a, id, "accept");
+        read(&mut a);
+        assert!(open(id));
+        rt.answer(id, Answer::Deny);
+        h.join().unwrap();
+        done(&mut a, id);
 
         // These kinds never go there, whatever the caller says.
         for kind in [

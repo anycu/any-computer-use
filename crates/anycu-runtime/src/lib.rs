@@ -297,6 +297,8 @@ struct Pending {
     answer: Option<Answer>,
     /// The agent's chat was asked too, so an answer from there counts.
     chat: bool,
+    /// `Policy::chat_answers_all` when it was asked: this may be a question that needs it.
+    chat_all: bool,
     /// `answer` came from there.
     in_chat: bool,
     /// A hand-off: what its card shows, and the app that was in front when it was shown.
@@ -386,6 +388,9 @@ pub(crate) struct Inner {
     pub(crate) browser: browser::Browser,
     /// The last Appshot the user took.
     pub(crate) appshot: Mutex<Option<Appshot>>,
+    /// What each session (`ns`) recently sent, for `tools::remember`.
+    // shortcut: never pruned per session (a few hundred bytes each); prune if sessions get many.
+    pub(crate) recent: Mutex<HashMap<String, tools::Recent>>,
     /// Agents' tabs in that browser.
     pub(crate) web: tools::web::Web,
     /// Fault injection for tests (dev builds set it; see `take_fault`).
@@ -534,6 +539,7 @@ impl Runtime {
                 browser: browser::Browser::default(),
                 web: Default::default(),
                 appshot: Mutex::new(None),
+                recent: Mutex::default(),
                 dev_faults: std::sync::atomic::AtomicBool::new(false),
                 ui: std::sync::atomic::AtomicBool::new(false),
             }),
@@ -1539,9 +1545,7 @@ impl Runtime {
         match card.0 {
             Ended::Answer(Answer::AllowOnce) => (Answer::AllowOnce, "approved once"),
             Ended::Answer(Answer::AllowAlways) => (Answer::AllowAlways, "approved always"),
-            Ended::InChat(Answer::AllowOnce) => {
-                (Answer::AllowOnce, "approved once, in the agent's chat")
-            }
+            Ended::InChat(Answer::AllowOnce) => (Answer::AllowOnce, CHAT_YES),
             Ended::InChat(_) => (Answer::Deny, "declined, in the agent's chat"),
             _ => (Answer::Deny, "declined"),
         }
@@ -1554,9 +1558,13 @@ impl Runtime {
         rule.is_some_and(|r| r.answers_in_chat)
     }
 
-    /// `ask`, also for a hand-off. `chat`: Autonomous would not ask this
-    /// (`Policy::chat_may_answer`), so the agent's chat may answer it too, where the user allowed
-    /// that; everything else is asked on the Mac only.
+    fn chat_answers_all(&self, agent: &str) -> bool {
+        anycu_policy::Policy::new(&self.settings()).chat_answers_all(agent)
+    }
+
+    /// `ask`, also for a hand-off. `chat`: the agent's chat may answer it too
+    /// (`Policy::chat_may_answer`), unless the user turned that off for the agent; everything else
+    /// is asked on the Mac only.
     /// `shows` is what its card brings to the front, and `over` is asked about once a second
     /// whether the step is done without the user saying so. Returns how it ended, and the app that
     /// was in front before the user was shown the window.
@@ -1619,6 +1627,7 @@ impl Runtime {
         // (By its kind as well: a new program, an app's first use and a hand-off are the Mac's.)
         let may = matches!(kind, AskKind::Risky { .. } | AskKind::Step | AskKind::Site);
         let chat = chat && may && self.chat_allowed(&run.agent);
+        let chat_all = self.chat_answers_all(&run.agent);
         let (mut bridge, chat, op_id) = {
             let mut st = self.inner.state.lock().unwrap();
             let r = st.runs.get(&run.id);
@@ -1631,6 +1640,7 @@ impl Runtime {
                     info: info.clone(),
                     answer: None,
                     chat,
+                    chat_all,
                     in_chat: false,
                     shows,
                     front: None,
@@ -1795,16 +1805,24 @@ impl Runtime {
             "decline" => Answer::Deny,
             _ => return false,
         };
-        let agent = self.run_info(run).map(|r| r.agent);
-        agent.is_some_and(|a| self.chat_allowed(&a)) && self.settle(id, answer, Some(run))
+        let Some(agent) = self.run_info(run).map(|r| r.agent) else {
+            return false;
+        };
+        let all = self.chat_answers_all(&agent);
+        self.chat_allowed(&agent) && self.settle(id, answer, Some((run, all)))
     }
 
-    /// The first answer to a card. `chat`: the connection it came from, when not from the card.
-    fn settle(&self, id: u64, answer: Answer, chat: Option<&str>) -> bool {
+    /// The first answer to a card. `chat`: the connection it came from, when not from the card, and
+    /// whether its chat may answer every question now (a card that was asked while it could waits
+    /// for the Mac once it can't).
+    fn settle(&self, id: u64, answer: Answer, chat: Option<(&str, bool)>) -> bool {
         let ok = {
             let mut st = self.inner.state.lock().unwrap();
             let p = st.approvals.get_mut(&id).filter(|p| {
-                p.answer.is_none() && chat.is_none_or(|run| p.chat && p.info.run == run)
+                p.answer.is_none()
+                    && chat.is_none_or(|(run, all)| {
+                        p.chat && p.info.run == run && (all || !p.chat_all)
+                    })
             });
             p.map(|p| {
                 p.answer = Some(answer);
@@ -2388,6 +2406,9 @@ fn keep_file(file: &Path, kept: &Path) -> std::io::Result<()> {
 pub(crate) const STOPPED: &str =
     "The user stopped this agent in AnyCU. Stop now and wait for the user.";
 
+/// Activity's words for a yes the agent's app passed on from its chat.
+pub(crate) const CHAT_YES: &str = "approved once, in the agent's chat";
+
 /// Why a call the agent gave up on goes no further.
 pub(crate) const GAVE_UP: &str = "The agent stopped waiting.";
 
@@ -2844,8 +2865,8 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("us-nokeep-{}-{}", std::process::id(), rand_id()));
         // (A folder in the copy's place.)
-        std::fs::create_dir_all(dir.join("settings.v10.json")).unwrap();
-        let (key, file) = (b"0123456789abcdef0123456789abcdef", br#"{"version": 10}"#);
+        std::fs::create_dir_all(dir.join("settings.v11.json")).unwrap();
+        let (key, file) = (b"0123456789abcdef0123456789abcdef", br#"{"version": 11}"#);
         std::fs::write(dir.join("settings.key"), key).unwrap();
         std::fs::write(dir.join("settings.json"), file).unwrap();
         std::fs::write(dir.join("settings.sig"), integrity::sign(key, file)).unwrap();
@@ -2951,16 +2972,25 @@ mod tests {
         let rt = rt();
         rt.start_run("Codex", "codex");
         rt.update_settings(|s| s.approvals.require_auth_to_loosen = true);
-        let mut looser = rt.settings();
-        let rule = looser.agents.rules.get_mut("Codex").unwrap();
-        assert!(!rule.answers_in_chat, "off by default");
-        rule.answers_in_chat = true;
-        for authorized in [false, true] {
-            let c = json!({"cmd": "set_settings", "settings": looser, "authorized": authorized});
+        let set = |change: fn(&mut anycu_policy::AgentRule), authorized: bool| {
+            let mut s = rt.settings();
+            change(s.agents.rules.get_mut("Codex").unwrap());
+            let c = json!({"cmd": "set_settings", "settings": s, "authorized": authorized});
             let r: Value = serde_json::from_str(&rt.command(&c.to_string())).unwrap();
-            assert_eq!(r["ok"], authorized, "{r}");
+            r["ok"] == true
+        };
+        // On by default, turned off without a question; every question the other way round.
+        assert!(rt.chat_allowed("Codex") && !rt.chat_answers_all("Codex"));
+        assert!(set(|r| r.answers_in_chat = false, false));
+        assert!(!rt.chat_allowed("Codex"));
+        for authorized in [false, true] {
+            assert_eq!(set(|r| r.answers_in_chat = true, authorized), authorized);
             assert_eq!(rt.chat_allowed("Codex"), authorized);
+            let all = set(|r| r.answers_all_in_chat = true, authorized);
+            assert_eq!(all, authorized);
+            assert_eq!(rt.chat_answers_all("Codex"), authorized);
         }
+        assert!(set(|r| r.answers_all_in_chat = false, false));
     }
 
     #[test]

@@ -25,6 +25,7 @@ fn strict() -> Settings {
         enabled: false,
         max_tier: Tier::See,
         identity: Some("team:A".into()),
+        answers_in_chat: false,
         ..Default::default()
     };
     s.agents.rules.insert("Codex".into(), rule);
