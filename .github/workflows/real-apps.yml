@@ -5,18 +5,25 @@ on:
   push:
     branches: [main, "ci/real-apps*"]
     paths: ["app/**", "crates/**", "fixtures/**", "tests/ci/**", "tests/demo/**", "tests/e2e/**", "Cargo.*", "rust-toolchain.toml", ".github/workflows/real-apps.yml"]
+  # Only with the label `real-apps`, whatever the pull request touches.
   pull_request:
-    paths: ["app/**", "crates/**", "fixtures/**", "tests/ci/**", "tests/demo/**", "tests/e2e/**", "Cargo.*", "rust-toolchain.toml", ".github/workflows/real-apps.yml"]
+    types: [opened, synchronize, reopened, labeled]
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
 concurrency:
-  group: real-apps-${{ github.ref }}
+  # Another label starts a run too, one that does nothing: in a group of its own, or it would cancel the suites.
+  group: real-apps-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'real-apps' && '-other-label' || '' }}
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
-  build:
+  # Not named `build`: that is the required check of app.yml.
+  app-for-suites:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'real-apps') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'real-apps'))
     runs-on: xcode-27
     timeout-minutes: 30
     env:
@@ -38,7 +45,7 @@ jobs:
         with: { name: app, path: AnyCU.tgz, retention-days: 3, if-no-files-found: error }
 
   suites:
-    needs: build
+    needs: app-for-suites
     strategy:
       fail-fast: false
       matrix:
@@ -93,7 +100,7 @@ jobs:
         with: { name: "logs-${{ matrix.os }}-${{ strategy.job-index }}", path: "${{ runner.temp }}/logs", retention-days: 7 }
 
   film:
-    needs: build
+    needs: app-for-suites
     if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     timeout-minutes: 10

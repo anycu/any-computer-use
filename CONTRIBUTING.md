@@ -55,8 +55,9 @@ the first time, macOS asks whether `codesign` may use the key. `ANYCU_SIGN_ID` c
 ### End-to-end suites
 
 The end-to-end suites (`scripts/check.sh <name>`) drive real apps on a Mac with Accessibility and Screen Recording granted. GitHub
-runs most of them on its own Macs for your pull request, so you don't have to. To try one yourself, run only those your change
-touches, and say in your pull request which you ran:
+runs most of them on its own Macs once a change is merged, and every week. For a risky change the maintainer gives your pull request
+the label `real-apps`: they then run on it too, at once and after each push while the label is there. To try one yourself, run only
+those your change touches, and say in your pull request which you ran:
 
 | Your change | Suites | They need |
 |---|---|---|
@@ -77,10 +78,19 @@ Before you start one:
 
 ### What happens to your pull request
 
-GitHub checks the formatting, runs clippy and the unit tests, builds the app, lets it work in real apps on its own Macs
-([real-apps.yml](.github/workflows/real-apps.yml)), fuzzes the code that reads input, breaks the safety rules you changed to see that a
-test notices, and checks the shell scripts, the workflows and the dependencies ([lint.yml](.github/workflows/lint.yml),
-[deny.toml](deny.toml)). [docs/testing.md](docs/testing.md) says what each of these is for. For a pull request from outside, the
+Three checks have to pass before a merge:
+
+- `quick`: the formatting, the written rules, clippy and the unit tests ([check.yml](.github/workflows/check.yml)).
+- `build`: the app builds ([app.yml](.github/workflows/app.yml)).
+- `lint`: the shell scripts, the workflows, the dependencies and the website's links ([lint.yml](.github/workflows/lint.yml),
+  [deny.toml](deny.toml)).
+
+`quick` and `build` need one of GitHub's Macs, which are few, so each runs only when your change touches something it reads. For
+a change of words both usually show as skipped, and that counts as passed.
+
+If you changed code, GitHub also fuzzes what reads input, and breaks the safety rules you changed to see that a test notices. With
+the label `real-apps` it lets the app work in real apps on its own Macs ([real-apps.yml](.github/workflows/real-apps.yml)).
+[docs/testing.md](docs/testing.md) says what each of these is for. For a pull request from outside, the
 maintainer starts these checks by hand. They have no access to the signing key or to any other secret. Changes to what
 decides safety or what people install ([CODEOWNERS](.github/CODEOWNERS)) take longer to review than others.
 

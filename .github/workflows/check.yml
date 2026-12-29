@@ -4,8 +4,9 @@ name: check
 on:
   push:
     branches: [v2, main]
-    paths: ["crates/**", "install.sh", "docs/settings.md", "app/Sources/AnyCU/LaunchRules.swift", "tests/app/**", "tests/install/test_settle.sh", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".github/workflows/check.yml"]
-  # No path filter here: a required check that never starts blocks the pull request for ever.
+    # All that the job reads, on one line: needs-mac.yml reads it too.
+    paths: ["crates/**", "app/**", "scripts/check.sh", "install.sh", "docs/settings.md", "tests/app/**", "tests/install/test_settle.sh", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".github/workflows/check.yml", ".github/workflows/needs-mac.yml"]
+  # No path filter here: a required check that never starts blocks the pull request for ever. One that is skipped counts as passed.
   pull_request:
   workflow_dispatch:
 concurrency:
@@ -14,7 +15,15 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/needs-mac.yml
+    with:
+      workflow: check.yml
   quick:
+    needs: changes
+    # On a pull request only when it touches `paths` above; also when that couldn't be told.
+    if: ${{ !cancelled() && needs.changes.outputs.mac != 'false' }}
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
