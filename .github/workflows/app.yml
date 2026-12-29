@@ -4,8 +4,9 @@ name: app
 on:
   push:
     branches: [main]
-    paths: ["app/**", "crates/**", "extension/**", "install.sh", "scripts/build-app.sh", "scripts/dev-env.sh", "Cargo.*", "rust-toolchain.toml", ".github/workflows/app.yml"]
-  # No path filter here: a required check that never starts blocks the pull request for ever.
+    # All that the job reads, on one line: needs-mac.yml reads it too.
+    paths: ["app/**", "crates/**", "extension/**", "design/icon/**", "LICENSE", "THIRD_PARTY_NOTICES.md", "install.sh", "scripts/build-app.sh", "scripts/dev-env.sh", "Cargo.*", "rust-toolchain.toml", ".github/workflows/app.yml", ".github/workflows/needs-mac.yml"]
+  # No path filter here: a required check that never starts blocks the pull request for ever. One that is skipped counts as passed.
   pull_request:
   workflow_dispatch:
 concurrency:
@@ -14,7 +15,15 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/needs-mac.yml # zizmor: ignore[self-repository] a called workflow is read from this commit, not from files a step put there
+    with:
+      workflow: app.yml
   build:
+    needs: changes
+    # On a pull request only when it touches `paths` above; also when that couldn't be told.
+    if: ${{ !cancelled() && needs.changes.outputs.mac != 'false' }}
     # The image and the Xcode of release.yml: what the app is developed with, and what builds the one people get.
     runs-on: xcode-27
     timeout-minutes: 45

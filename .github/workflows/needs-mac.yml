@@ -1,0 +1,44 @@
+# Does a pull request need the Mac job of the workflow that calls this? GitHub has few free Macs, and a change of words shouldn't
+# wait for one. The answer is "false" only when it is certain: the caller runs its Mac job on every other answer, and on none.
+name: needs-mac
+on:
+  workflow_call:
+    inputs:
+      workflow:
+        description: The caller's file. Its one `paths:` line, the filter for pushes, says what the Mac job reads
+        required: true
+        type: string
+    outputs:
+      mac:
+        value: ${{ jobs.paths.outputs.mac }}
+permissions:
+  contents: read
+jobs:
+  paths:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mac: ${{ steps.decide.outputs.mac }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          # A pull request is checked out merged: its first parent is the branch it goes into.
+          fetch-depth: 2
+      - id: decide
+        shell: bash
+        env:
+          WORKFLOW: ${{ inputs.workflow }}
+        run: |
+          git rev-parse --verify --quiet HEAD^2 > /dev/null || { echo "Not a merged pull request"; exit 1; }
+          # Git's :(glob) reads these patterns as GitHub's filter does.
+          list="$(sed -n 's/^    paths: //p' ".github/workflows/$WORKFLOW" | jq -r '.[] | ":(glob)" + .')"
+          [ -n "$list" ] || { echo "No paths in $WORKFLOW"; exit 1; }
+          paths=()
+          while IFS= read -r path; do paths+=("$path"); done <<< "$list"
+          all="$(git diff --name-only HEAD^1 HEAD)"
+          needed="$(git diff --name-only HEAD^1 HEAD -- "${paths[@]}")"
+          mac=true
+          if [ -n "$all" ] && [ -z "$needed" ]; then mac=false; fi
+          printf 'Needs the Mac: %s\n%s\n' "$mac" "$needed"
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
