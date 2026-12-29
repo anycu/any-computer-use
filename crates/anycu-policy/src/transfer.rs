@@ -139,12 +139,17 @@ fn shown(v: &Value) -> String {
             .iter()
             .map(|(k, v)| match v {
                 Value::Object(r) => format!(
-                    "{k} ({}, {}, {})",
+                    "{k} ({}, {}, {}{})",
                     r.get("enabled").map_or("on".into(), shown),
                     r.get("max_tier").map_or("full".into(), shown),
                     r.get("identity")
                         .and_then(Value::as_str)
-                        .unwrap_or("any program")
+                        .unwrap_or("any program"),
+                    if r.get("answers_in_chat") == Some(&Value::Bool(true)) {
+                        ", answers in chat"
+                    } else {
+                        ""
+                    }
                 ),
                 v => format!("{k}: {}", shown(v)),
             })
@@ -220,6 +225,10 @@ mod tests {
             ("{}", "none"),
             (r#"{"com.x": "see"}"#, "com.x: see"),
             (r#"{"A": {}}"#, "A (on, full, any program)"),
+            (
+                r#"{"A": {"answers_in_chat": true}}"#,
+                "A (on, full, any program, answers in chat)",
+            ),
         ] {
             assert_eq!(shown(&serde_json::from_str(value).unwrap()), words);
         }

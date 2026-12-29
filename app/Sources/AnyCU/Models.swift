@@ -24,6 +24,8 @@ struct RunInfo: Codable, Identifiable, Equatable {
     var actions: Int
     var last_shot: String?
     var color: String? = nil
+    /// Its app can show AnyCU's questions in its chat.
+    var elicits: Bool? = nil
 }
 
 enum Answer: String, Codable { case allow_once, allow_always, deny, done }
@@ -225,6 +227,8 @@ struct Settings: Codable, Equatable {
         var identity: String? = nil
         /// That program and its signer when it last connected (set by the core).
         var program: String = ""
+        /// An answer its app passes on from its chat counts.
+        var answers_in_chat: Bool = false
     }
     struct Agents: Codable, Equatable {
         var new_agents: NewAgents

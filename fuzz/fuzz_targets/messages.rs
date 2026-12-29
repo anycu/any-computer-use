@@ -25,7 +25,12 @@ fn agent(input: &[u8], piece: usize) {
             m["method"] == "notifications/cancelled" && m.pointer("/params/requestId") == Some(id)
         })
     };
+    // (An answer to a question of the bridge's is no request.)
+    let response = |m: &Value| {
+        m.get("method").is_none() && (m.get("result").is_some() || m.get("error").is_some())
+    };
     let asked: Vec<Value> = lines(input)
+        .filter(|m| !response(m))
         .filter_map(|m| Some((m.get("id")?.clone(), m["method"] == "tools/call")))
         .filter(|(id, call)| !(*call && cancelled(id)))
         .map(|(id, _)| id)

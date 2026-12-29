@@ -243,6 +243,15 @@ fn apply_test_env(rt: &Runtime, headless: bool) {
                                 let _ = rt.set_settings(s);
                                 r#"{"ok":true}"#.into()
                             }
+                            // Every agent known so far may pass on answers from its chat.
+                            Some("answers_in_chat") => {
+                                let mut s = rt.settings();
+                                for r in s.agents.rules.values_mut() {
+                                    r.answers_in_chat = true;
+                                }
+                                let _ = rt.set_settings(s);
+                                r#"{"ok":true}"#.into()
+                            }
                             // A user who thinks for a while, so that a page can change meanwhile.
                             Some("slow_answers") => {
                                 ANSWER_MS.store(4000, std::sync::atomic::Ordering::Relaxed);

@@ -448,6 +448,10 @@ pub enum Request {
         /// reconnects is the same agent session (its windows, its operations).
         #[serde(default)]
         session: String,
+        /// Whether the agent's app can show a question in its chat (MCP elicitation, form mode).
+        /// None: a bridge from before `Reply::Ask`, which gets none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        elicits: Option<bool>,
     },
     Call {
         id: u64,
@@ -472,6 +476,9 @@ pub enum Request {
     /// The agent gave up on the call in flight, or quit: it stops before its next input, and
     /// a card it waits on closes. Counts only from the session that made the call; no reply.
     Cancel { op_id: String },
+    /// What the agent's app answered to `Reply::Ask`: "accept", "decline" or anything else (no
+    /// answer). It counts only from the signed bridge of the session that waits; no reply.
+    Answered { ask: u64, action: String },
     /// The agent's turn ended (sent by `anycu-mcp turn-ended`, run by the agent's
     /// hook): the runtime ends that agent session's task. Carries nothing else and can
     /// do nothing else.
@@ -519,6 +526,16 @@ pub enum Reply {
     },
     /// Reply to `TurnEnded`: how many tasks it ended.
     TurnEnded { ended: u32 },
+    /// The call in flight waits for the user's answer to card `ask`. Sent only to a bridge that
+    /// knows it (`Request::Hello::elicits` is there).
+    Ask {
+        ask: u64,
+        op_id: String,
+        /// The question for the agent's chat; empty: it is asked on the Mac only.
+        message: String,
+    },
+    /// The card of an `Ask` was answered or closed. (A name of its own: `Reply` is untagged.)
+    AskDone { ask_done: u64 },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -578,6 +595,54 @@ mod tests {
         };
         assert_eq!(proto, 0);
         assert_ne!(proto, PROTO);
+    }
+
+    #[test]
+    fn bridge_and_app_of_before_and_after_answers_in_chat_understand_each_other() {
+        // An old bridge says nothing about it: it is sent no `Ask`, which it can't read.
+        let old = r#"{"op":"hello","proto":1,"agent":"a","client":"c"}"#;
+        let r = serde_json::from_str(old).unwrap();
+        assert!(matches!(r, Request::Hello { elicits: None, .. }));
+        // An old app skips what it doesn't know in a new bridge's hello.
+        #[derive(Deserialize)]
+        #[serde(tag = "op", rename_all = "snake_case")]
+        enum OldRequest {
+            Hello { proto: u32 },
+        }
+        let new = Request::Hello {
+            proto: PROTO,
+            agent: "a".into(),
+            client: "c".into(),
+            client_version: String::new(),
+            pid: 0,
+            turn_end_hook: false,
+            session: String::new(),
+            elicits: Some(true),
+        };
+        let OldRequest::Hello { proto } =
+            serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
+        assert_eq!(proto, PROTO);
+    }
+
+    /// `Reply` is untagged: each must come back as itself.
+    #[test]
+    fn no_reply_is_taken_for_another() {
+        let back = |r: &Reply| serde_json::from_str(&serde_json::to_string(r).unwrap()).unwrap();
+        let ask = Reply::Ask {
+            ask: 7,
+            op_id: "s:1".into(),
+            message: "m".into(),
+        };
+        assert!(matches!(back(&ask), Reply::Ask { ask: 7, .. }));
+        let done = back(&Reply::AskDone { ask_done: 7 });
+        assert!(matches!(done, Reply::AskDone { ask_done: 7 }));
+        let ended = back(&Reply::TurnEnded { ended: 7 });
+        assert!(matches!(ended, Reply::TurnEnded { ended: 7 }));
+        let call = r#"{"id":3,"content":[],"isError":false}"#;
+        assert!(matches!(
+            serde_json::from_str(call).unwrap(),
+            Reply::Call { id: 3, .. }
+        ));
     }
 
     #[test]

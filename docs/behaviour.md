@@ -793,6 +793,40 @@ ones in `AGENTS.md`: read the section before you change that feature's code, and
     end there too. Input already sent is not undone.
   - The stopped result is kept for that operation like any other. A cancelled call is never sent again by the bridge.
 - While a call is in flight the bridge sends `notifications/progress` every 15 s when the agent gave a progress token.
+  While a card waits it says so (`message`; Answers in chat).
+
+## Answers in chat
+- For an agent the user switched it on for (Settings → Agents, `answers_in_chat` in its rule), AnyCU asks a card's question
+  in the agent's chat too, with MCP elicitation. The first answer counts, from the chat or from the card. Off by default;
+  turning it on is a loosening.
+- **An answer from the chat is the agent program's word, no proof of a person.** A hook can give it, and so can a model with
+  a shell that starts the bridge itself. Hence the rules below.
+- **The chat may answer only what Autonomous would not ask.** `Policy::chat_may_answer` runs the same check as if the mode
+  were Autonomous: when that asks or refuses anything about the action, the card stays on the Mac. The whole action is
+  judged, not the one question, because a yes to one can stand for another (a "Delete account" button that also submits a
+  sign-in). So these never go to the chat: paying, sign-ins, sensitive text, terminals, the user's clipboard, files for a
+  website, an app set to "Ask first". Nor do the cards that come from elsewhere: a new program, `wait_for(user=…)`, files on
+  this Mac opened in a browser (`Runtime::ask_card` refuses the kinds by name as well). A new website may go there.
+- While `approvals.ask_for_payments`, `ask_for_terminals` or `hand_off_sign_ins` is off, nothing goes to the chat: AnyCU then
+  doesn't find out whether an action pays, goes into a terminal or signs in, so it can't tell. Sensitive text stays on the
+  Mac whatever its switch says.
+- `accept` is Allow once, never "Always allow" (for a website: for this session, as on the card). `decline` is Don't allow.
+  `cancel`, an error, no answer, or an answer after the card was answered or closed changes nothing: the card goes on.
+- An answer counts only from AnyCU's own bridge, checked by its signature, on the connection whose call waits on that card,
+  and only while the switch is on (`server.rs`, `Runtime::answer_in_chat`). A bridge that reconnects takes its question
+  back; the card on the Mac goes on. A build signed ad hoc can't recognise its bridge, so nothing goes to the chat there.
+- After a yes everything is checked again right before the input, as after a click on the card.
+- The message is the card's title and reason, with secrets hidden as in everything an agent reads, and "AnyCU also shows this on
+  your Mac. The first answer counts." Activity says "approved once, in the agent's chat" or "declined, in the agent's chat".
+- On the wire: the bridge says in its `Hello` whether the agent's `initialize` declared elicitation with forms (`elicits`).
+  The runtime sends `Ask` when a card opens and `AskDone` when it closes, to every bridge that says anything about it; an
+  `Ask` with no message is a card that is asked on the Mac only. The bridge sends `elicitation/create` with an id of its own
+  (`anycu-ask-<call>-<card>`), passes the response on as `Answered`, and takes an open question back with
+  `notifications/cancelled`.
+- Progress of a call that waits on a card has a `message`: "Waiting for your answer on the Mac." or "Waiting for your answer
+  in this chat or on the Mac."
+- The switch can't be turned on while the agent is connected and its app says it can't show questions. With no connection
+  open it can: AnyCU keeps no record of what an app could do last time.
 
 ## Terminals inside apps
 - Terminal apps are hidden. A terminal inside another app or a web page asks before text or keys go into it, in every mode

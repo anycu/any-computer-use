@@ -86,10 +86,12 @@ pub use journal::Entry;
 pub use tasks::{EndReason, OpenedWindow, TaskInfo, TaskState};
 
 use anycu_engine::{Access, CaptureOptions, Engine, Rect};
+use anycu_protocol::Reply;
 use journal::Journal;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
@@ -138,6 +140,8 @@ pub struct RunInfo {
     pub program: String,
     /// The agent's colour, "#RRGGBB" (`colors.rs`).
     pub color: &'static str,
+    /// Its app can show a question in its chat, as its bridge says.
+    pub elicits: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -154,6 +158,8 @@ pub enum Answer {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Ended {
     Answer(Answer),
+    /// The agent's app passed on an answer from its chat.
+    InChat(Answer),
     /// No answer within `approvals.timeout_seconds`.
     TimedOut,
     /// The agent gave up on the call.
@@ -267,6 +273,9 @@ struct Run {
     allowed: Option<bool>,
     /// The agent signals the end of each turn.
     hook: bool,
+    /// Where AnyCU's own bridge hears that a call waits for the user (None: it is another
+    /// program, or a bridge from before that).
+    bridge: Option<UnixStream>,
     /// The engine workspaces this connection uses (`Engine::scoped`): which window of
     /// each app it works in, its refs and its last reads. A connection takes over its
     /// agent process's workspaces when that process has no other connection open (a
@@ -286,6 +295,10 @@ struct Run {
 struct Pending {
     info: ApprovalInfo,
     answer: Option<Answer>,
+    /// The agent's chat was asked too, so an answer from there counts.
+    chat: bool,
+    /// `answer` came from there.
+    in_chat: bool,
     /// A hand-off: what its card shows, and the app that was in front when it was shown.
     shows: Option<Shows>,
     front: Option<i32>,
@@ -932,6 +945,7 @@ impl Runtime {
             last_shot: None,
             program: program.to_string(),
             color,
+            elicits: false,
         };
         self.inner.state.lock().unwrap().runs.insert(
             id.clone(),
@@ -944,6 +958,7 @@ impl Runtime {
                 identity: identity.to_string(),
                 allowed: None,
                 hook: false,
+                bridge: None,
                 ns: format!("run:{id}"),
                 last_reply: None,
                 meta: serde_json::Map::new(),
@@ -981,6 +996,16 @@ impl Runtime {
             }
         }
         self.inner.cv.notify_all();
+        self.emit_runs();
+    }
+
+    /// The connection is AnyCU's own bridge, which understands `Reply::Ask`. `elicits`: see
+    /// `RunInfo`.
+    pub(crate) fn bind_chat(&self, id: &str, bridge: Option<UnixStream>, elicits: bool) {
+        if let Some(r) = self.inner.state.lock().unwrap().runs.get_mut(id) {
+            r.info.elicits = elicits && bridge.is_some();
+            r.bridge = bridge;
+        }
         self.emit_runs();
     }
 
@@ -1497,7 +1522,8 @@ impl Runtime {
     }
 
     /// Asks the user and blocks until they answer, the run stops, the agent gives up on the
-    /// call, or time runs out.
+    /// call, or time runs out. `chat`: see `ask_card`. Returns the answer and Activity's words for it.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn ask(
         &self,
         run: &RunInfo,
@@ -1506,19 +1532,34 @@ impl Runtime {
         kind: AskKind,
         title: &str,
         detail: &str,
-    ) -> Answer {
-        match self
-            .ask_card(run, app, bundle, kind, title, detail, None, &mut || false)
-            .0
-        {
-            Ended::Answer(a) if a != Answer::Done => a,
-            _ => Answer::Deny,
+        chat: bool,
+    ) -> (Answer, &'static str) {
+        let over = &mut || false;
+        let card = self.ask_card(run, app, bundle, kind, title, detail, chat, None, over);
+        match card.0 {
+            Ended::Answer(Answer::AllowOnce) => (Answer::AllowOnce, "approved once"),
+            Ended::Answer(Answer::AllowAlways) => (Answer::AllowAlways, "approved always"),
+            Ended::InChat(Answer::AllowOnce) => {
+                (Answer::AllowOnce, "approved once, in the agent's chat")
+            }
+            Ended::InChat(_) => (Answer::Deny, "declined, in the agent's chat"),
+            _ => (Answer::Deny, "declined"),
         }
     }
 
-    /// `ask`, also for a hand-off: `shows` is what its card brings to the front, and `over` is
-    /// asked about once a second whether the step is done without the user saying so. Returns
-    /// how it ended, and the app that was in front before the user was shown the window.
+    /// Whether the user lets this agent pass on their answers from its chat.
+    fn chat_allowed(&self, agent: &str) -> bool {
+        let s = self.settings();
+        let rule = anycu_policy::Policy::new(&s).agent_rule(agent);
+        rule.is_some_and(|r| r.answers_in_chat)
+    }
+
+    /// `ask`, also for a hand-off. `chat`: Autonomous would not ask this
+    /// (`Policy::chat_may_answer`), so the agent's chat may answer it too, where the user allowed
+    /// that; everything else is asked on the Mac only.
+    /// `shows` is what its card brings to the front, and `over` is asked about once a second
+    /// whether the step is done without the user saying so. Returns how it ended, and the app that
+    /// was in front before the user was shown the window.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn ask_card(
         &self,
@@ -1528,6 +1569,7 @@ impl Runtime {
         kind: AskKind,
         title: &str,
         detail: &str,
+        chat: bool,
         shows: Option<Shows>,
         over: &mut dyn FnMut() -> bool,
     ) -> (Ended, Option<i32>) {
@@ -1574,21 +1616,55 @@ impl Runtime {
             shown: false,
         };
         let watched = shows.is_some();
-        self.inner.state.lock().unwrap().approvals.insert(
-            id,
-            Pending {
-                info: info.clone(),
-                answer: None,
-                shows,
-                front: None,
-            },
-        );
+        // (By its kind as well: a new program, an app's first use and a hand-off are the Mac's.)
+        let may = matches!(kind, AskKind::Risky { .. } | AskKind::Step | AskKind::Site);
+        let chat = chat && may && self.chat_allowed(&run.agent);
+        let (mut bridge, chat, op_id) = {
+            let mut st = self.inner.state.lock().unwrap();
+            let r = st.runs.get(&run.id);
+            let bridge = r.and_then(|r| r.bridge.as_ref()?.try_clone().ok());
+            let chat = chat && bridge.is_some() && r.is_some_and(|r| r.info.elicits);
+            let op = r.and_then(|r| Some(r.meta.get("op")?.as_str()?.to_string()));
+            st.approvals.insert(
+                id,
+                Pending {
+                    info: info.clone(),
+                    answer: None,
+                    chat,
+                    in_chat: false,
+                    shows,
+                    front: None,
+                },
+            );
+            (bridge, chat, op.unwrap_or_default())
+        };
         let prev_state = run.state;
         self.update_run(&run.id, |r| {
             r.state = RunState::Waiting;
             r.last = format!("Waiting for you: {title}");
         });
+        let mut message = String::new();
+        if chat {
+            message = format!(
+                "{title}\n{}\n\nAnyCU also shows this on your Mac. The first answer counts.",
+                info.detail
+            );
+            // The agent's program reads it.
+            if self.settings().privacy.redact_secrets {
+                message = anycu_policy::redact(&message);
+            }
+        }
         self.emit(Event::Approval { approval: info });
+        // (In the thread of the call, like its reply: they never mix on the connection. A bridge
+        // that is gone hears nothing, and the card goes on.)
+        if let Some(b) = &mut bridge {
+            let ask = Reply::Ask {
+                ask: id,
+                op_id,
+                message,
+            };
+            server::send(b, &ask);
+        }
         let deadline = Instant::now() + timeout;
         let mut look = Instant::now() + Duration::from_secs(1);
         let ended = {
@@ -1602,8 +1678,14 @@ impl Runtime {
                 if st.gave_up(&run.id) {
                     break Ended::GaveUp;
                 }
-                if let Some(a) = st.approvals.get(&id).and_then(|p| p.answer) {
-                    break Ended::Answer(a);
+                if let Some(p) = st.approvals.get(&id)
+                    && let Some(a) = p.answer
+                {
+                    break if p.in_chat {
+                        Ended::InChat(a)
+                    } else {
+                        Ended::Answer(a)
+                    };
                 }
                 if stopped {
                     break Ended::Answer(Answer::Deny);
@@ -1639,8 +1721,11 @@ impl Runtime {
             .approvals
             .remove(&id)
             .and_then(|p| p.front);
+        if let Some(b) = &mut bridge {
+            server::send(b, &Reply::AskDone { ask_done: id });
+        }
         let answer = match ended {
-            Ended::Answer(a) => a,
+            Ended::Answer(a) | Ended::InChat(a) => a,
             Ended::TimedOut | Ended::GaveUp => Answer::Deny,
             Ended::Over => Answer::Done,
         };
@@ -1698,15 +1783,34 @@ impl Runtime {
 
     /// The user's answer to an approval card.
     pub fn answer(&self, id: u64, answer: Answer) -> bool {
+        self.settle(id, answer, None)
+    }
+
+    /// What the app behind connection `run` passed on from its chat (`Request::Answered`). It is
+    /// that program's word, no proof of a person: it counts once, only for a card of this
+    /// connection that its chat was asked about, and only while the user allows it.
+    pub(crate) fn answer_in_chat(&self, run: &str, id: u64, action: &str) -> bool {
+        let answer = match action {
+            "accept" => Answer::AllowOnce,
+            "decline" => Answer::Deny,
+            _ => return false,
+        };
+        let agent = self.run_info(run).map(|r| r.agent);
+        agent.is_some_and(|a| self.chat_allowed(&a)) && self.settle(id, answer, Some(run))
+    }
+
+    /// The first answer to a card. `chat`: the connection it came from, when not from the card.
+    fn settle(&self, id: u64, answer: Answer, chat: Option<&str>) -> bool {
         let ok = {
             let mut st = self.inner.state.lock().unwrap();
-            match st.approvals.get_mut(&id) {
-                Some(p) if p.answer.is_none() => {
-                    p.answer = Some(answer);
-                    true
-                }
-                _ => false,
-            }
+            let p = st.approvals.get_mut(&id).filter(|p| {
+                p.answer.is_none() && chat.is_none_or(|run| p.chat && p.info.run == run)
+            });
+            p.map(|p| {
+                p.answer = Some(answer);
+                p.in_chat = chat.is_some();
+            })
+            .is_some()
         };
         self.inner.cv.notify_all();
         ok
@@ -1993,7 +2097,7 @@ impl Runtime {
                     // freedom needs the app to have confirmed it with the user
                     // (Touch ID or password) first. `authorized` is trusted because
                     // `command` is reachable only in-process (the app's `us_command`):
-                    // the agent socket accepts only Hello/Call, and release builds have
+                    // the agent socket accepts none of it, and release builds have
                     // no CLI. Keep it that way; never route `command` to the socket.
                     // (A same-user process can still re-sign settings.json with the
                     // local key: see AGENTS.md, settings integrity.)
@@ -2329,6 +2433,29 @@ mod tests {
         }
     }
 
+    /// Lets `run`'s agent answer in its chat. Returns what reads the questions sent there since
+    /// the last look (empty: one that is asked on the Mac only).
+    pub(crate) fn chat(rt: &Runtime, run: &str) -> impl FnMut() -> Vec<String> + use<> {
+        let agent = rt.run_info(run).unwrap().agent;
+        rt.update_settings(|s| {
+            let rule = s.agents.rules.entry(agent).or_default();
+            rule.answers_in_chat = true;
+        });
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        ours.set_nonblocking(true).unwrap();
+        rt.bind_chat(run, Some(theirs), true);
+        let mut from = std::io::BufReader::new(ours);
+        move || {
+            let lines = std::io::BufRead::lines(&mut from).map_while(Result::ok);
+            lines
+                .filter_map(|l| match serde_json::from_str(&l).unwrap() {
+                    Reply::Ask { message, .. } => Some(message),
+                    _ => None,
+                })
+                .collect()
+        }
+    }
+
     fn rt() -> Runtime {
         let dir = std::env::temp_dir().join(format!("us-rt-{}-{}", std::process::id(), rand_id()));
         // (An earlier process may have had this id.)
@@ -2450,8 +2577,10 @@ mod tests {
                 "com.apple.TextEdit",
                 AskKind::AppAccess,
                 "t",
-                "d"
-            ),
+                "d",
+                false
+            )
+            .0,
             Answer::Deny
         );
         // UI answers "always": the app gets a rule.
@@ -2473,8 +2602,10 @@ mod tests {
                 "com.apple.TextEdit",
                 AskKind::AppAccess,
                 "t",
-                "d"
-            ),
+                "d",
+                false
+            )
+            .0,
             Answer::AllowAlways
         );
         assert_eq!(
@@ -2497,8 +2628,10 @@ mod tests {
                 "com.apple.Notes",
                 AskKind::Risky { critical: None },
                 "t",
-                "d"
-            ),
+                "d",
+                false
+            )
+            .0,
             Answer::Deny
         );
     }
@@ -2811,6 +2944,23 @@ mod tests {
         rt.update_settings(|s| s.agents.new_agents = anycu_policy::NewAgents::Refuse);
         let d = rt.start_run_from("Codex", "x", "/tmp/fake2", "path:/tmp/fake2");
         assert!(!rt.settings().agents.rules[&rt.run_info(&d).unwrap().agent].enabled);
+    }
+
+    #[test]
+    fn answers_in_chat_are_turned_on_only_with_confirmation() {
+        let rt = rt();
+        rt.start_run("Codex", "codex");
+        rt.update_settings(|s| s.approvals.require_auth_to_loosen = true);
+        let mut looser = rt.settings();
+        let rule = looser.agents.rules.get_mut("Codex").unwrap();
+        assert!(!rule.answers_in_chat, "off by default");
+        rule.answers_in_chat = true;
+        for authorized in [false, true] {
+            let c = json!({"cmd": "set_settings", "settings": looser, "authorized": authorized});
+            let r: Value = serde_json::from_str(&rt.command(&c.to_string())).unwrap();
+            assert_eq!(r["ok"], authorized, "{r}");
+            assert_eq!(rt.chat_allowed("Codex"), authorized);
+        }
     }
 
     #[test]

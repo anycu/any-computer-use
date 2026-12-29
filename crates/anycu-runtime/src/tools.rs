@@ -586,12 +586,16 @@ fn authorize_to(
             continue;
         }
         let fresh = rt.run_info(&run.id).unwrap_or_else(|| run.clone());
-        let answer = rt.ask(&fresh, app_name, bundle, kind.clone(), &title, &detail);
-        let decision = match answer {
-            Answer::Deny | Answer::Done => "declined",
-            Answer::AllowOnce => "approved once",
-            Answer::AllowAlways => "approved always",
-        };
+        let chat = policy.chat_may_answer(&check);
+        let (answer, decision) = rt.ask(
+            &fresh,
+            app_name,
+            bundle,
+            kind.clone(),
+            &title,
+            &detail,
+            chat,
+        );
         let gave_up = answer == Answer::Deny && rt.gave_up(&run.id);
         let why = if gave_up {
             format!(" {} Nothing was done.", crate::GAVE_UP)

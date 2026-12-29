@@ -848,7 +848,7 @@ pub(super) fn site_ok(rt: &Runtime, run: &RunInfo, app: &AppInfo, url: &str) -> 
     }
     let title = format!("Use {host} in {}", app.name);
     let fresh = rt.run_info(&run.id).unwrap_or_else(|| run.clone());
-    let answer = rt.ask(
+    let (answer, decision) = rt.ask(
         &fresh,
         &app.name,
         &app.bundle_id,
@@ -859,12 +859,9 @@ pub(super) fn site_ok(rt: &Runtime, run: &RunInfo, app: &AppInfo, url: &str) -> 
         } else {
             "This agent hasn't been allowed on this website yet. \"Always allow\" stops asking for it."
         },
+        // Autonomous asks about files, never about a website.
+        host != LOCAL_FILES,
     );
-    let decision = match answer {
-        Answer::Deny | Answer::Done => "declined",
-        Answer::AllowOnce => "approved once",
-        Answer::AllowAlways => "approved always",
-    };
     let gave_up = answer == Answer::Deny && rt.gave_up(&run.id);
     let why = format!("{} Nothing was done.", crate::GAVE_UP);
     let summary = if gave_up {
@@ -5162,6 +5159,25 @@ mod tests {
             *cards.lock().unwrap(),
             ["Use files on this Mac in Google Chrome"; 3]
         );
+    }
+
+    #[test]
+    fn the_chat_is_asked_about_websites_but_never_about_files_on_this_mac() {
+        let (rt, run, app) = runtime("chat");
+        let r2 = rt.clone();
+        rt.set_listener(Some(std::sync::Arc::new(move |e: &crate::Event| {
+            if let crate::Event::Approval { approval } = e {
+                let (r3, id) = (r2.clone(), approval.id);
+                std::thread::spawn(move || r3.answer(id, Answer::AllowOnce));
+            }
+        })));
+        rt.update_settings(|s| s.browsers.ask_new_sites = true);
+        let mut chat = crate::tests::chat(&rt, &run.id);
+        assert!(site_ok(&rt, &run, &app, "https://example.com/").is_ok());
+        let asked = chat();
+        assert!(asked[0].starts_with("Use example.com in "), "{asked:?}");
+        assert!(site_ok(&rt, &run, &app, "file:///etc/hosts").is_ok());
+        assert_eq!(chat(), [""]);
     }
 
     #[test]

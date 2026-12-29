@@ -60,7 +60,7 @@ fn same_user(s: &UnixStream) -> bool {
     ok && uid == unsafe { libc::getuid() }
 }
 
-fn send(w: &mut UnixStream, r: &Reply) -> bool {
+pub(crate) fn send(w: &mut UnixStream, r: &Reply) -> bool {
     let mut line = serde_json::to_vec(r).unwrap_or_default();
     line.push(b'\n');
     w.write_all(&line).is_ok()
@@ -224,6 +224,10 @@ fn tidy(path: &str) -> String {
 
 fn handle(rt: Runtime, stream: UnixStream) {
     let peer = peer(&stream);
+    handle_from(rt, stream, peer)
+}
+
+fn handle_from(rt: Runtime, stream: UnixStream, peer: Peer) {
     let Ok(mut writer) = stream.try_clone() else {
         return;
     };
@@ -232,7 +236,7 @@ fn handle(rt: Runtime, stream: UnixStream) {
     // Set once this connection is the Chrome extension's: its lines are answers.
     let mut browser: Option<i32> = None;
     // The bridge's token, and the call it waits for: run on a thread of its own, so a
-    // `Cancel` for it is read meanwhile.
+    // `Cancel` for it, or an answer to its card, is read meanwhile.
     let mut token = String::new();
     let mut call: Option<(String, std::thread::JoinHandle<()>)> = None;
     for line in reader.lines() {
@@ -248,8 +252,8 @@ fn handle(rt: Runtime, stream: UnixStream) {
             Ok(r) => r,
             Err(_) => continue,
         };
-        // Everything but a cancellation is answered in order.
-        if !matches!(req, Request::Cancel { .. })
+        // Everything but what is about the call in flight is answered in order.
+        if !matches!(req, Request::Cancel { .. } | Request::Answered { .. })
             && let Some((_, h)) = call.take()
         {
             let _ = h.join();
@@ -261,12 +265,20 @@ fn handle(rt: Runtime, stream: UnixStream) {
                     rt.cancel_call(&op_id);
                 }
             }
+            // Only for a card of this connection's own call, and only from AnyCU's own bridge
+            // (any other program gets no `Ask`: it isn't bound to one below).
+            Request::Answered { ask, action } => {
+                if let Some(r) = run.as_ref().filter(|_| peer.bridge) {
+                    rt.answer_in_chat(r, ask, &action);
+                }
+            }
             Request::Hello {
                 proto,
                 agent,
                 client,
                 turn_end_hook,
                 session,
+                elicits,
                 ..
             } => {
                 // A bridge of another version, or from before an update: no session. It replaces
@@ -290,6 +302,9 @@ fn handle(rt: Runtime, stream: UnixStream) {
                     if let Some(r) = &run {
                         rt.bind_run(r, peer.pid, turn_end_hook);
                         rt.bind_bridge(r, &session);
+                        let to = elicits.filter(|_| peer.bridge);
+                        let to = to.and_then(|_| writer.try_clone().ok());
+                        rt.bind_chat(r, to, elicits == Some(true));
                     }
                     token = session;
                 }
@@ -559,9 +574,17 @@ mod tests {
 
     impl Conn {
         fn new(rt: &Runtime, session: &str) -> Conn {
+            Conn::of(rt, session, None, None)
+        }
+        /// `bridge`: as if the connection came from AnyCU's own bridge, checked by its signature.
+        fn of(rt: &Runtime, session: &str, bridge: Option<bool>, elicits: Option<bool>) -> Conn {
             let (ours, theirs) = UnixStream::pair().unwrap();
             let rt = rt.clone();
-            std::thread::spawn(move || handle(rt, theirs));
+            std::thread::spawn(move || {
+                let peer = peer(&theirs);
+                let bridge = bridge.unwrap_or(peer.bridge);
+                handle_from(rt, theirs, Peer { bridge, ..peer })
+            });
             let mut c = Conn(BufReader::new(ours));
             c.send(&Request::Hello {
                 proto: PROTO,
@@ -571,6 +594,7 @@ mod tests {
                 pid: 0,
                 turn_end_hook: false,
                 session: session.into(),
+                elicits,
             });
             assert!(matches!(c.reply(5000), Some(Reply::Hello { ok: true, .. })));
             c
@@ -640,6 +664,179 @@ mod tests {
         let mut late = Conn::new(&rt, "b");
         late.call("b:1", true);
         assert!(late.gave_up());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_answer_from_the_chat_counts_once_and_only_from_its_own_session() {
+        use crate::{Answer, AskKind};
+        let dir = std::env::temp_dir().join(format!("us-chat-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let rt = Runtime::new_unsigned(&dir);
+        rt.set_listener(Some(std::sync::Arc::new(|_: &crate::Event| {})));
+        let allow = |on| {
+            rt.update_settings(|s| {
+                s.agents.new_agents = anycu_policy::NewAgents::Allow;
+                for r in s.agents.rules.values_mut() {
+                    r.answers_in_chat = on;
+                }
+            })
+        };
+        allow(false);
+        // The run of the connection that comes next.
+        let conn = |session: &str, bridge, elicits| {
+            let had: Vec<_> = rt.runs().into_iter().map(|r| r.id).collect();
+            let c = Conn::of(&rt, session, Some(bridge), elicits);
+            let new = rt.runs().into_iter().find(|r| !had.contains(&r.id));
+            (c, new.unwrap())
+        };
+        let (mut a, run) = conn("a", true, Some(true));
+        let (mut b, _) = conn("b", true, Some(true));
+        let card = |run: &crate::RunInfo, kind| {
+            let (rt, run) = (rt.clone(), run.clone());
+            std::thread::spawn(move || {
+                let app = "com.apple.Notes";
+                rt.ask(&run, "Notes", app, kind, "Click “Send”?", "Why.", true)
+            })
+        };
+        let risky = || AskKind::Risky { critical: None };
+        let asked = |c: &mut Conn| match c.reply(5000) {
+            Some(Reply::Ask { ask, message, .. }) => (ask, message),
+            r => panic!("no question: {r:?}"),
+        };
+        let done = |c: &mut Conn, id| {
+            let r = c.reply(5000);
+            assert!(
+                matches!(r, Some(Reply::AskDone { ask_done }) if ask_done == id),
+                "{r:?}"
+            );
+        };
+        let say = |c: &mut Conn, ask, action: &str| {
+            let action = action.into();
+            c.send(&Request::Answered { ask, action });
+            // (A turn's end is answered in order: what came before it was read.)
+            c.send(&Request::TurnEnded {});
+        };
+        let read = |c: &mut Conn| {
+            assert!(matches!(c.reply(5000), Some(Reply::TurnEnded { .. })));
+        };
+        let open = |id| rt.pending_approvals().iter().any(|p| p.id == id);
+
+        // Off: the bridge hears that a card waits, and an answer it makes up counts for nothing.
+        let h = card(&run, risky());
+        let (id, message) = asked(&mut a);
+        assert_eq!(message, "");
+        say(&mut a, id, "accept");
+        read(&mut a);
+        assert!(open(id));
+        rt.answer(id, Answer::Deny);
+        done(&mut a, id);
+        assert_eq!(h.join().unwrap(), (Answer::Deny, "declined"));
+
+        // On: another session's answer, "cancel" and an unknown card change nothing.
+        allow(true);
+        let h = card(&run, risky());
+        let (id, message) = asked(&mut a);
+        assert_eq!(
+            message,
+            "Click “Send”?\nWhy.\nConnected through ".to_string()
+                + message.split("Connected through ").nth(1).unwrap()
+        );
+        assert!(
+            message.ends_with("\n\nAnyCU also shows this on your Mac. The first answer counts.")
+        );
+        say(&mut b, id, "accept");
+        read(&mut b);
+        say(&mut a, id, "cancel");
+        read(&mut a);
+        say(&mut a, id + 1, "accept");
+        read(&mut a);
+        assert!(open(id));
+        // Its own counts, as "once"; a second one, or a click after it, is too late.
+        say(&mut a, id, "accept");
+        let once = (Answer::AllowOnce, "approved once, in the agent's chat");
+        assert_eq!(h.join().unwrap(), once);
+        assert!(!rt.answer(id, Answer::Deny));
+        assert!(!rt.answer_in_chat(&run.id, id, "decline"));
+        let mut seen = [a.reply(5000), a.reply(5000)];
+        seen.sort_by_key(|r| matches!(r, Some(Reply::AskDone { .. })));
+        assert!(matches!(
+            seen,
+            [Some(Reply::TurnEnded { .. }), Some(Reply::AskDone { .. })]
+        ));
+
+        let h = card(&run, risky());
+        let (id, _) = asked(&mut a);
+        a.send(&Request::Answered {
+            ask: id,
+            action: "decline".into(),
+        });
+        let no = (Answer::Deny, "declined, in the agent's chat");
+        assert_eq!(h.join().unwrap(), no);
+        done(&mut a, id);
+
+        // Answered on the Mac first: the chat's answer comes too late.
+        let h = card(&run, risky());
+        let (id, _) = asked(&mut a);
+        assert!(rt.answer(id, Answer::Deny));
+        say(&mut a, id, "accept");
+        assert_eq!(h.join().unwrap(), (Answer::Deny, "declined"));
+        a.reply(5000);
+        a.reply(5000);
+
+        // Turned off while it waits.
+        let h = card(&run, risky());
+        let (id, _) = asked(&mut a);
+        allow(false);
+        say(&mut a, id, "accept");
+        read(&mut a);
+        assert!(open(id));
+        rt.answer(id, Answer::Deny);
+        h.join().unwrap();
+        done(&mut a, id);
+        allow(true);
+
+        // These kinds never go there, whatever the caller says.
+        for kind in [
+            AskKind::AppAccess,
+            AskKind::NewAgent,
+            AskKind::HandOff {
+                can_continue: true,
+                asked: false,
+            },
+        ] {
+            let h = card(&run, kind);
+            let (id, message) = asked(&mut a);
+            assert_eq!(message, "");
+            say(&mut a, id, "accept");
+            read(&mut a);
+            assert!(open(id));
+            rt.answer(id, Answer::Deny);
+            h.join().unwrap();
+            done(&mut a, id);
+        }
+
+        // A program that isn't AnyCU's bridge, a bridge from before this, and one whose agent
+        // shows no questions.
+        for (session, bridge, elicits, hears) in [
+            ("c", false, Some(true), false),
+            ("d", true, None, false),
+            ("e", true, Some(false), true),
+        ] {
+            let (mut c, run) = conn(session, bridge, elicits);
+            assert!(!run.elicits, "{session}");
+            let h = card(&run, risky());
+            until(|| !rt.pending_approvals().is_empty());
+            let id = rt.pending_approvals()[0].id;
+            if hears {
+                assert_eq!(asked(&mut c), (id, String::new()), "{session}");
+            }
+            say(&mut c, id, "accept");
+            read(&mut c);
+            assert!(open(id), "{session}");
+            rt.answer(id, Answer::Deny);
+            h.join().unwrap();
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

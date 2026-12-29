@@ -235,6 +235,7 @@ impl Runtime {
             AskKind::NewAgent,
             &title,
             &detail(&run.program, identity),
+            false,
             None,
             &mut || false,
         );
@@ -573,7 +574,15 @@ mod tests {
             let run = rt
                 .run_info(&rt.start_run_from(name, "x", program, id))
                 .unwrap();
-            rt.ask(&run, "Notes", "com.apple.Notes", AskKind::Step, "t", text);
+            rt.ask(
+                &run,
+                "Notes",
+                "com.apple.Notes",
+                AskKind::Step,
+                "t",
+                text,
+                false,
+            );
             seen.lock().unwrap().pop().unwrap().1
         };
         rt.connected("claude-code", "");

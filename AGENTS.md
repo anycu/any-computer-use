@@ -277,7 +277,7 @@ folders) and `ANYCU_TRACE=1` (step timings in the headless log); always scope te
   you change that code**; the rules in it bind like the ones here. Sections: Browsers (`engine/src/browser.rs`) ·
   Chrome extension (`extension/`, `runtime/src/browser.rs`, `runtime/src/tools/web.rs`) · Appshots · Dock
   (`DockPanel.swift`) · Keep awake · Text selection, held input, collected scroll · Typed keys (`engine/src/typing.rs`) · Long texts in a read · Agent
-  cursor (`CursorView`, `Overlay`) · Hand-offs (`runtime/src/tools/handoff.rs`) · Terminals inside apps (`engine/src/terminal.rs`) · Efficient mode · Permissions pending and bridge version · Updates (`Updates.swift`) · Onboarding (`Onboarding*.swift`) · Tasks
+  cursor (`CursorView`, `Overlay`) · Hand-offs (`runtime/src/tools/handoff.rs`) · Answers in chat (`Runtime::ask_card`, `anycu-mcp`) · Terminals inside apps (`engine/src/terminal.rs`) · Efficient mode · Permissions pending and bridge version · Updates (`Updates.swift`) · Onboarding (`Onboarding*.swift`) · Tasks
   (`runtime/src/tasks.rs`) · Preview (`Preview.swift`) · Connecting agents (`runtime/src/agents.rs`) · Settings (`SettingsView.swift`, `policy/src/transfer.rs`, `Uninstall.swift`).
   Permissions: also `PermissionGuide.swift` and `runtime/src/permissions.rs`.
 - Fixed blocked apps: terminals, automation, System Settings, Keychain, password managers, auth dialogs, AnyCU itself. Hidden from agents, and the refusal text doesn't reveal they exist.
@@ -363,7 +363,12 @@ folders) and `ANYCU_TRACE=1` (step timings in the headless log); always scope te
   loosens, and `set_settings` refuses it without `authorized: true`, which the app sends only after Touch ID or the
   password. Never add a settings path that skips `set_settings`, and never expose `Runtime::command` outside the
   process: the `authorized` flag is trusted for that reason. From an agent the socket accepts only Hello, Call and Cancel,
-  and Cancel can only stop a call of its own session (`TurnEnded` and `Browser` count only from the signed bridge).
+  and Cancel can only stop a call of its own session (`TurnEnded`, `Browser` and `Answered` count only from the signed bridge,
+  `Answered` only for a card its own call waits on).
+- **An answer from chat never counts for a question asked in every mode** (`AgentRule.answers_in_chat`, off; on is a
+  loosening). It is the agent program's claim, no proof of a person. `Policy::chat_may_answer` decides: only what Autonomous
+  would not ask, and what can't be told stays on the Mac. A new question goes to `Runtime::ask` with `chat: false` unless
+  that says yes; accept is Allow once.
 - No operation while the Mac is locked, without exception.
 - Stop and pause act on the agent *process*: Stop holds every connection of that process (open ones and later ones,
   whatever name they report) until resumed or the process exits; a pause survives idle and turn ends. An idle end only
