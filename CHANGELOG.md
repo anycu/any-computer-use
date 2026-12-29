@@ -18,6 +18,8 @@ All notable changes to AnyCU are recorded here. The format follows
   text of a mail they only start a new line. The Send button, the app's send shortcut and Return anywhere else in a mail app still ask.
 - Connecting Codex no longer adds a second `tool_timeout_sec` to an entry that writes it as a table (`tool_timeout_sec.x = …`).
   Codex could not load its config after that.
+- After an update, an agent that was already running goes on without a restart. It was asked about as a new program
+  ("… (other program)") once the old app's files were deleted.
 
 ## [0.1.0] - 2026-12-28
 

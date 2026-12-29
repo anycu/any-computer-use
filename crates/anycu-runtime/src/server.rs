@@ -100,24 +100,22 @@ fn peer(s: &UnixStream) -> Peer {
     if !ok || pid <= 0 {
         return none;
     }
-    let Some(path) = pid_path(pid) else {
-        return none;
-    };
+    let path = pid_path(pid);
     // The bridge is ours only when it carries the certificate this app is signed with: the
     // identifier alone is a string anyone can sign a program with.
     static OWN_CERT: std::sync::OnceLock<Option<Vec<u8>>> = std::sync::OnceLock::new();
     let own = OWN_CERT.get_or_init(|| signature(std::process::id() as i32).and_then(|s| s.cert));
-    let sig = if path.ends_with("/anycu-mcp") {
-        signature(pid)
-    } else {
-        None
+    let sig = match &path {
+        Some(p) if p.ends_with("/anycu-mcp") => signature(pid),
+        _ => None,
     };
-    if stale_bridge(&path, sig.as_ref()) {
+    if stale_bridge(path.as_deref(), sig.as_ref()) {
         return Peer {
             stale: true,
             ..none
         };
     }
+    let Some(path) = path else { return none };
     let is_bridge = path.ends_with("/anycu-mcp")
         && sig.is_some_and(|s| {
             s.valid
@@ -153,9 +151,11 @@ fn peer(s: &UnixStream) -> Peer {
 }
 
 /// A bridge by its name, with a signature that no longer holds (see `Peer::stale`). Taken for the
-/// agent itself, one answer would let in every agent with such a bridge.
-fn stale_bridge(path: &str, sig: Option<&Signature>) -> bool {
-    path.ends_with("/anycu-mcp") && !sig.is_some_and(|s| s.valid)
+/// agent itself, one answer would let in every agent with such a bridge. A running program
+/// without a path counts too: macOS gives none once the file is deleted, which is what the
+/// installer does with the old app half a minute after an update.
+fn stale_bridge(path: Option<&str>, sig: Option<&Signature>) -> bool {
+    path.is_none_or(|p| p.ends_with("/anycu-mcp") && !sig.is_some_and(|s| s.valid))
 }
 
 fn describe(pid: libc::pid_t, path: &str) -> Peer {
@@ -564,10 +564,14 @@ mod tests {
             cert: None,
         };
         let bridge = "/Applications/AnyCU.app/Contents/MacOS/anycu-mcp";
+        let bridge = Some(bridge);
         assert!(stale_bridge(bridge, Some(&sig(false))));
         assert!(stale_bridge(bridge, None));
         assert!(!stale_bridge(bridge, Some(&sig(true))));
-        assert!(!stale_bridge("/opt/homebrew/bin/node", None));
+        assert!(!stale_bridge(Some("/opt/homebrew/bin/node"), None));
+        // Seen 2026-12-29: the old app deleted, no path for its bridge, and the agent got the
+        // card of a new program instead of a bridge that replaces itself.
+        assert!(stale_bridge(None, None));
     }
 
     struct Conn(BufReader<UnixStream>);
