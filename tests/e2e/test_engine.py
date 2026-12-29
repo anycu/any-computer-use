@@ -29,6 +29,10 @@ TOUCH_FILE = os.environ.setdefault("ANYCU_DEV_TOUCH_FILE", os.path.join(tempfile
 
 results = []
 
+# Set by tests/ci/mac.sh on GitHub's shared Macs, never on a person's. A release run ignores it.
+SLOW_MAC = os.environ.get("ANYCU_SLOW_MAC") == "1" and os.environ.get("ANYCU_RELEASE") != "1"
+PATIENCE = 3 if SLOW_MAC else 1  # how much longer a wait for something that has to happen may take
+
 
 def owner_idle():
     """Seconds since the user touched the Mac (the tool scripts/check.sh waits with), or "?"."""
@@ -46,7 +50,18 @@ def owner_came(since, detail):
         return f"the user used the Mac {idle} s ago; without that it is a failure: {detail}"
 
 
-def check(name, cond, detail=""):
+def check(name, cond, detail="", speed=None):
+    """`speed`: (measured, limit, unit[, factor]), a limit that is only about speed: `measured` has to be under it. On a
+    slow Mac one missed by less than `factor` (3) is a SLOW line, which counts as passed. What must be true on every Mac
+    belongs in `cond`; `factor` stays below what the check would measure if the thing were broken."""
+    if speed:
+        measured, limit, unit, factor = (*speed, 3)[:4]
+        figures = f"{round(measured, 2)} {unit} against {limit} {unit}"
+        if SLOW_MAC and cond and limit <= measured < limit * factor:
+            results.append((name, True, figures))
+            print(f"SLOW {name}  — {figures}")
+            return
+        cond, detail = cond and measured < limit, f"{figures}; {detail}"
     if not cond:  # (Input can get lost when someone uses the Mac during a run.)
         detail = f"{detail} [the Mac was last touched {owner_idle()} s ago]"
     results.append((name, bool(cond), detail))
@@ -246,8 +261,9 @@ def main():
 
         t0 = time.time()
         text, images, err = mcp.call("get_app_state", full=True, app="Calculator")
+        took = time.time() - t0
         check("get_app_state Calculator", not err and "Clear" in text and "Equals" in text, text[:300])
-        check("get_app_state is fast", time.time() - t0 < 2.5, f"{time.time() - t0:.2f}s")
+        check("get_app_state is fast", True, speed=(took, 2.5, "s"))
 
         # After the user touches the window, x,y input is refused until the next get_app_state.
         with open(TOUCH_FILE, "w") as f:

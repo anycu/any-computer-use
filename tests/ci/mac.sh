@@ -49,4 +49,6 @@ sleep 2
 at="$(osascript tests/ci/allow.applescript press)"
 echo "macOS asked about pictures of windows: ${at:-no}"
 killall Calculator
+# A shared Mac: a speed limit missed by little is a warning in the steps after this one (`check` in tests/e2e/test_engine.py).
+echo ANYCU_SLOW_MAC=1 >> "$GITHUB_ENV"
 sw_vers

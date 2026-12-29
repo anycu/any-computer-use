@@ -69,6 +69,8 @@ jobs:
           set -o pipefail
           rc=0
           CHECK_IDLE_SECS=0 CHECK_IDLE_WAIT=60 scripts/check.sh "${suites[@]}" | tee "$RUNNER_TEMP/check.out" || rc=$?
+          # A speed limit missed by little on these shared Macs passes, and is named on the run's page.
+          { grep -h '^SLOW ' "$TMPDIR"/us-check*/*.log || true; } | cut -c1-300 | sed 's/%/%25/g; s/^SLOW /::warning title=Slow check::/'
           # 3: all that ran passed and something was skipped. One skip is expected on these Macs and passes, named on the
           # run's page: the check that needs the agent's app in front, where the person's stays. Any other skip fails.
           skips="$(grep -h '^SKIP' "$TMPDIR"/us-check*/*.log || true)"

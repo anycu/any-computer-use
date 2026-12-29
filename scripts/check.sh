@@ -19,6 +19,7 @@
 #
 # Exit code: 0 only when every suite asked for ran and passed. 1: something failed. 3: nothing failed but a
 # suite was skipped (the Mac was locked or in use, the disk was low): the run is incomplete, not green.
+# "3 slow" in the table: speed limits a slow Mac (ANYCU_SLOW_MAC=1, GitHub's only) missed by little. They count as passed.
 #
 # Suites that bring a window to the front (session/preview, Chrome, Electron, coexistence) run only when the Mac
 # is unlocked, nobody has touched the keyboard or mouse for CHECK_IDLE_SECS (default 180) and no film is playing.
@@ -51,7 +52,7 @@ for a in "$@"; do
     --smoke) SUITES=(fmt rules clippy unit app settle build engine); IDLE_SECS="${CHECK_IDLE_SECS:-5}" ;;
     --no-wait) WAIT=0 ;;
     --release) RELEASE=1 ;;
-    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,33p' "$0"; exit 0 ;;
     *) SUITES+=("$a") ;;
   esac
 done
@@ -127,6 +128,8 @@ run_suite() {
   passed="$(grep -Eo '^[0-9]+/[0-9]+ passed' "$log" | tail -1)"
   # Checks a suite skipped inside (a missing app, Low Power Mode): shown, and in a release run a failure.
   local inner; inner="$(grep -c '^SKIP' "$log" || true)"
+  local slow; slow="$(grep -c '^SLOW ' "$log" || true)"
+  [[ -n "$passed" && "$slow" -gt 0 ]] && passed+=", $slow slow"
   if [[ $rc -ne 0 || -z "$passed" ]] || grep -q '^FAIL ' "$log"; then
     [[ -z "$passed" ]] && passed="exit $rc"
     row "$name" FAIL "$passed" $(($(date +%s) - t0)) "$log"; FAILED=1
@@ -135,7 +138,7 @@ run_suite() {
   elif [[ "$inner" -gt 0 ]]; then
     row "$name" ok "$passed, $inner skipped" $(($(date +%s) - t0)) "$log"; SKIPPED=1
   else
-    row "$name" ok "$passed" $(($(date +%s) - t0)) ""
+    row "$name" ok "$passed" $(($(date +%s) - t0)) "$([[ "$slow" -eq 0 ]] || echo "$log")"
   fi
 }
 

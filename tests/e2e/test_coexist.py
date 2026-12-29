@@ -723,8 +723,8 @@ def overlap(agent, app, pid, human, win, persons, comments_ax):
     took, still = time.time() - t0, person.is_alive()
     b1 = blurs(app, human)
     T.check(f"chrome: while the person types non-stop, type_text into {field} goes in at once through Accessibility",
-            not err and "keyboard wasn't borrowed" in r and took <= 1.5 and still,
-            f"{took:.1f} s, person still typing {still}: {r[:300]}")
+            not err and "keyboard wasn't borrowed" in r and still,
+            f"person still typing {still}: {r[:300]}", speed=(took, 1.5, "s"))
     got = ax_value(target, pattern)
     T.check(f"chrome: … {field} reads exactly {want!r} (appended at the end)", got == want, diff(got, want))
     ev = events(target)
@@ -773,8 +773,8 @@ def fail_closed(agent, app, human, win, comments_ax):
         took = time.time() - t0
         after = ax_value(target, pattern)
         T.check(f"chrome: type_text {text!r} into {name} is refused at once ('Nothing was typed'), the field unchanged",
-                err and "Nothing was typed" in r and took < 1.0 and after == before,
-                f"{took:.2f} s, {before!r} → {after!r}: {r[:300]}")
+                err and "Nothing was typed" in r and after == before,
+                f"{before!r} → {after!r}: {r[:300]}", speed=(took, 1.0, "s"))
     notes1 = ax_value(f"{app}@{human}", r'TextArea "Notes"')
     b1 = blurs(app, human)
     T.check("chrome: … the person's window never blurred and their text is unchanged",

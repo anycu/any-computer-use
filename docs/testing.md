@@ -73,6 +73,26 @@ chooses the view it started from again before it ends, and checks it ("Finder's 
 was"). They need that default to be icon, list or gallery view: a column view names no folder, and the tests' folder limit
 refuses a window without one.
 
+### A SLOW line
+
+Some checks have a limit that is only about speed: "Finder get_app_state (no screenshot) under 300 ms". GitHub's Macs are
+shared, and now and then one takes longer for the same work. There, and only there, a speed limit missed by little is a line of
+its own:
+
+```
+SLOW Finder get_app_state (no screenshot) under 300 ms  — 400.12 ms against 300 ms
+```
+
+It counts as passed, `scripts/check.sh` counts it in its table ("3 slow"), and the run's page on GitHub shows it as a warning.
+"By little" is less than three times the limit, and less than that where three times would let something broken pass: twice for
+how long another app may be in front of yours, 1.5 times or less for the agent's cursor keeping up with its window and for the
+end of a wait on a web page. Past that the check fails. So does one where anything but the time is wrong: the app in front has to
+be yours again, the text has to be in its field. Waits for something that has to happen, such as Finder's copy to another drive
+or the preview coming up, last up to three times as long there and give no such line.
+
+`tests/ci/mac.sh`, which runs on GitHub's Macs only, turns this on (`ANYCU_SLOW_MAC=1`). On any other Mac, and in a release
+run (`scripts/check.sh --release`), every limit is exact.
+
 ## What a change needs
 
 - New behaviour **must** come with a test that fails without it. So must the fix of a bug: first the test that shows the bug,

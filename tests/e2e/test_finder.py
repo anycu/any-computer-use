@@ -124,7 +124,7 @@ def main():
         T.check("a row is one line with its details", re.search(r'Row\(OutlineRow\) "Blue Hour.flac" \(', text), text[:800])
         t0 = time.time()
         call("get_app_state", app="Finder", window=TITLE, screenshot=False)
-        T.check("Finder get_app_state (no screenshot) under 300 ms", time.time() - t0 < 0.3, f"{(time.time() - t0) * 1000:.0f} ms")
+        T.check("Finder get_app_state (no screenshot) under 300 ms", True, speed=((time.time() - t0) * 1000, 300, "ms"))
         text, _, _ = call("get_app_state", app="Finder", window=TITLE, full=True)
         outline = re.search(r"\[(\d+)\] Outline desc=\"list view\"", text)
         T.check("file list found", outline, f"{text[:600]}\n{T.finder_facts(text)}")
@@ -192,7 +192,7 @@ def main():
         t0 = time.time()
         r, _, err = call("scroll", app="Finder", element_index=lst, direction="down", collect=True)
         T.check("a collected scroll in Finder is refused at once, with find as the way",
-                err and "Nothing was done" in r and "find" in r and time.time() - t0 < 5, f"{time.time() - t0:.1f} s; {r[:300]}")
+                err and "Nothing was done" in r and "find" in r, r[:300], speed=(time.time() - t0, 5, "s"))
 
         # Ambiguous names change nothing.
         r, _, err = call("select", app="Finder", element_index=lst, items=["Zara Sa"])
@@ -262,9 +262,13 @@ def main():
             else:
                 call("click", app="Finder", element_index=ref(text, folder), expect=folder, click_count=2)
             r, _, err = call("press_key", app="Finder", key="cmd+option+v")
+            # The call itself waits 10 s for Finder's copy to the other drive; a slow Mac gets that long again, twice.
+            there, end = os.path.join(DEST, folder, song), time.time() + 10 * (T.PATIENCE - 1)
+            while not os.path.exists(there) and time.time() < end:
+                time.sleep(0.2)
             asked = open(log, errors="replace").read().count("\n[approval]") - questions
             T.check(f"a file goes into a new empty folder without a question ({folder})",
-                    not err and not asked and os.path.exists(os.path.join(DEST, folder, song)), f"{asked} questions; {r[:400]}")
+                    not err and not asked and os.path.exists(there), f"{asked} questions; {r[:400]}")
             call("press_key", app="Finder", key="cmd+up")
         T.check("no result ever reported a PNG selected",
                 not any(".png" in s for t in every_result for s in selection_lines(t)),
