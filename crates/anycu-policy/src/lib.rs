@@ -3816,6 +3816,9 @@ mod tests {
             assert!(!is_modified_return(k), "{k}");
         }
         assert!(!is_send_shortcut("com.microsoft.Outlook", "return"));
+        // (Only Enter stands for Return, and only where Return is the shortcut's key.)
+        assert!(!is_send_shortcut("com.microsoft.Outlook", "cmd+a"));
+        assert!(!is_send_shortcut("com.apple.mail", "cmd+shift+enter"));
         assert!(!is_send_shortcut("com.apple.mail", "cmd+return"));
         // Every spelling of a modifier is that modifier.
         for (one, others) in [
