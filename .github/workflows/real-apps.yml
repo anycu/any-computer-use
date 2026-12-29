@@ -20,7 +20,6 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  # Not named `build`: that is the required check of app.yml.
   app-for-suites:
     if: >-
       github.event_name != 'pull_request' ||

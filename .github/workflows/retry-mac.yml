@@ -1,10 +1,10 @@
-# A required Mac job that got no machine is started again. GitHub has few free Macs and gives a waiting job up after about a
+# The required Mac job (`mac` in check.yml), when it got no machine, is started again. GitHub has few free Macs and gives a waiting job up after about a
 # quarter of an hour ("The job was not acquired by Runner of type hosted"): without this, somebody has to press "Re-run".
 # A job that failed, or that a newer push replaced, is left as it is.
 name: retry-mac
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] it runs no code of the pull request, it only asks GitHub to start jobs again
-    workflows: [check, app]
+    workflows: [check]
     types: [completed]
 concurrency:
   group: retry-mac-${{ github.event.workflow_run.id }}

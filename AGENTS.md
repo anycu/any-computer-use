@@ -51,12 +51,12 @@ source scripts/dev-env.sh     # sets CARGO_TARGET_DIR, DEVELOPER_DIR, ANYCU_DEV_
 ## Verify
 - Every change: `scripts/check.sh --quick` (fmt, rules, clippy, unit tests, the app's launch rules). CI runs the same checks, plus
   one test that is ignored locally (below), on every pull request and push that touches what they read
-  (`.github/workflows/check.yml`). `.github/workflows/app.yml` builds the app for a pull request that touches what goes into it.
-  Both jobs (`quick`, `build`) are required checks and need a Mac: for any other pull request they are skipped, which counts as
-  passed (`needs-mac.yml` decides). The one `paths:` line of each workflow is the list: a new file the job reads goes into it.
-  Keep the two job names, and give them to no other job.
+  (`.github/workflows/check.yml`), and the same job then builds the app (`scripts/build-app.sh`). That one job, `mac`, is the
+  required check that needs a Mac, and whatever a pull request needs a Mac for goes into it: it waits for one once. For a pull
+  request that touches nothing it reads it is skipped, which counts as passed (`needs-mac.yml` decides). The workflow's one
+  `paths:` line is the list: a new file the job reads goes into it. Keep the job's name, and give it to no other job.
   GitHub gives up a job that waits about a quarter of an hour for a Mac, and it has few: `.github/workflows/retry-mac.yml` starts
-  such a job of the two again (up to three times, never one that failed or that a newer push replaced), and nothing else may
+  that job again (up to three times, never one that failed or that a newer push replaced), and nothing else may
   ask for several Macs at once (`max-parallel: 1`) or for one at each merge.
   `.github/workflows/real-apps.yml` runs end-to-end suites on GitHub's Macs (macOS 26 and 27), prepared by `tests/ci/mac.sh`:
   every night, by hand, and on a pull request only while it has the label `real-apps`.

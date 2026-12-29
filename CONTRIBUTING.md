@@ -78,15 +78,15 @@ Before you start one:
 
 ### What happens to your pull request
 
-Three checks have to pass before a merge:
+Two checks have to pass before a merge:
 
-- `quick`: the formatting, the written rules, clippy and the unit tests ([check.yml](.github/workflows/check.yml)).
-- `build`: the app builds ([app.yml](.github/workflows/app.yml)).
+- `mac`: the formatting, the written rules, clippy and the unit tests, and then the app builds
+  ([check.yml](.github/workflows/check.yml)).
 - `lint`: the shell scripts, the workflows, the dependencies and the website's links ([lint.yml](.github/workflows/lint.yml),
   [deny.toml](deny.toml)).
 
-`quick` and `build` need one of GitHub's Macs, which are few, so each runs only when your change touches something it reads. For
-a change of words both usually show as skipped, and that counts as passed. A job that waits a quarter of an hour for a Mac is
+`mac` needs one of GitHub's Macs, which are few, so it does everything in one job and runs only when your change touches
+something it reads. For a change of words it shows as skipped, and that counts as passed. A job that waits a quarter of an hour for a Mac is
 given up by GitHub and shows as cancelled: [retry-mac.yml](.github/workflows/retry-mac.yml) starts it again, up to three times, so
 a red mark of that kind needs nothing from you.
 
