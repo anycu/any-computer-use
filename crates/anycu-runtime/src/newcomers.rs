@@ -88,7 +88,8 @@ impl Runtime {
     /// Makes the agent's rule, or binds the one it has that is bound to nobody (its limit stays).
     /// Never turned on for a program that is turned off under another name, nor when the rule is
     /// turned off already; never made for a program that can't be identified. Nor may its chat
-    /// answer when the user turned that off for the program under another name.
+    /// answer when the user turned that off for the program under another name, nor that of a new
+    /// rule for a user who confirms every loosening: they turn it on themselves.
     pub(crate) fn set_rule(&self, name: &str, identity: &str, program: &str, on: bool) {
         let bound = |r: &AgentRule| r.identity.as_deref().is_some_and(|i| !i.is_empty());
         if identity.is_empty() || rule_of(&self.settings(), name).is_some_and(|(_, r)| bound(r)) {
@@ -96,8 +97,9 @@ impl Runtime {
         }
         self.update_settings(|s| {
             let on = on && !turned_off(s, identity);
-            let chat = !has_rule(s, identity, |r| !r.answers_in_chat);
             let key = rule_of(s, name).map_or(name.to_string(), |(k, _)| k.clone());
+            let chat = !has_rule(s, identity, |r| !r.answers_in_chat)
+                && (s.agents.rules.contains_key(&key) || !s.approvals.require_auth_to_loosen);
             let r = s.agents.rules.entry(key).or_default();
             r.enabled &= on;
             r.answers_in_chat &= chat;
@@ -678,6 +680,12 @@ mod tests {
         let rules = rt.settings().agents.rules;
         assert!(rules["Renamed"].enabled && !rules["Renamed"].answers_in_chat);
         assert!(rules["Other"].answers_in_chat);
+        // A user who confirms every loosening turns it on themselves, for each new agent.
+        rt.update_settings(|s| s.approvals.require_auth_to_loosen = true);
+        rt.start_run_from("Late", "x", "/late", "path:/late");
+        let rules = rt.settings().agents.rules;
+        assert!(rules["Late"].enabled && !rules["Late"].answers_in_chat);
+        assert!(rules["Other"].answers_in_chat, "an agent they had keeps it");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

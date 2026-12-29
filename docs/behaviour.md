@@ -799,7 +799,7 @@ ones in `AGENTS.md`: read the section before you change that feature's code, and
 - AnyCU asks a card's question in the agent's chat too, with MCP elicitation. The first answer counts, from the chat or from
   the card. On by default for every agent with a rule (Settings → Agents, `answers_in_chat`; a rule stored without the field
   counts as on, except in a file from before settings version 10 with `approvals.require_auth_to_loosen` on: those rules start
-  off). Turning it on again is a loosening, and so is forgetting an agent it is off for. A program it is off for doesn't get
+  off, and so does every rule made while that switch is on). Turning it on again is a loosening, and so is forgetting an agent it is off for. A program it is off for doesn't get
   it back under a new name (`set_rule`). A program without a rule (one that can't be identified) is asked about on the Mac only.
 - **An answer from the chat is the agent program's word, no proof of a person.** A hook can give it, and so can a model with
   a shell that starts the bridge itself. Hence the rules below.
