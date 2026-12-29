@@ -269,7 +269,7 @@ def run(rt, m, obs, app, pid, names):
     took = time.time() - t0
     r, _, err = box.get("r", ("", None, None))
     T.check("a window closed during a wait ends the wait at once, with what the app has now",
-            err and "has closed" in r and "windows now" in r and took < 4, f"{took:.1f}s {r[:300]} | {rc[:120]}")
+            err and "has closed" in r and "windows now" in r, f"{r[:300]} | {rc[:120]}", speed=(took, 4, "s"))
     T.check("…it is not continued in another window (no \"Found\", no rows of another window)",
             "Found" not in r and "TextArea" not in r, r[:300])
     before_all = {n: text_of(obs, app, n) for n in (A, B, N1)}
@@ -334,9 +334,10 @@ def run(rt, m, obs, app, pid, names):
     time.sleep(0.6)
     stopped_at = rt.control("stop_all")
     th.join(timeout=6)
+    took = time.time() - stopped_at
     r, _, err = box.get("r", ("", None, None))
     T.check("Stop ends a call in flight within a second",
-            err and "stopped" in r.lower() and time.time() - stopped_at < 2.5, r[:200])
+            err and "stopped" in r.lower(), r[:200], speed=(took, 2.5, "s"))
     v_before = text_of_cli(pid, G)
     results = [m.call("type_text", app=app, text="after stop ", element_index=ig) for _ in range(3)]
     results.append(m.call("press_key", app=app, key="cmd+a"))

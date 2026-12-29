@@ -50,12 +50,12 @@ def skip(name, why):
     print(f"SKIP {name}  — {why}")
 
 
-def cpu_check(name, ok, detail):
+def cpu_check(name, cpu, limit):
     """A CPU budget check: judged at full power only, and shown as skipped otherwise (never hidden)."""
     if low_power():
-        skip(name, f"Low Power Mode is on ({detail})")
+        skip(name, f"Low Power Mode is on ({cpu:.2f}%)")
     else:
-        T.check(name, ok, detail)
+        T.check(name, True, speed=(cpu, limit, "%"))
 from mcp_client import MCP  # noqa: E402
 
 DOMAIN = "io.github.anycu.mac"
@@ -120,7 +120,7 @@ class App:
         """Polls the preview state until pred(state) holds; returns (state, seconds) or (last, None)."""
         t0 = time.time()
         s = {}
-        while time.time() - t0 < timeout:
+        while time.time() - t0 < timeout * T.PATIENCE:
             s = self.state()
             if s and pred(s):
                 return s, time.time() - t0
@@ -330,7 +330,7 @@ def main():
         s, dt = app.wait(lambda s: s.get("visible"), 3)
         shown_after = time.time() - t0 if dt is not None else None
         T.check("the preview shows within 300 ms of the first call",
-                shown_after is not None and shown_after < 0.3 + 0.25, f"{shown_after} s (call took part of it); {s}")
+                shown_after is not None, f"(the call took part of it) {s}", speed=(shown_after or 0, 0.3 + 0.25, "s"))
         T.check("a task is open: the app holds a display-awake assertion", awake(app.pid()), "pmset -g assertions")
         T.check("one agent: the live window (not a card deck)", s.get("mode") == "window", s)
         s, _ = app.wait(lambda s: s.get("streams", 0) >= 1, 3)
@@ -356,7 +356,7 @@ def main():
         cpu = app.cpu(6)
         open_still = all(t["state"] != "done" for t in app.state().get("tasks", [])) and app.state().get("streams") == 1
         print(f"note: app CPU with the live preview: {cpu:.1f}% (the task open to the end: {open_still})")
-        cpu_check("the live preview costs under 5 % CPU", cpu < 5, f"{cpu:.1f}%")
+        cpu_check("the live preview costs under 5 % CPU", cpu, 5)
         if os.environ.get("US_SAMPLE"):  # …and that it follows a change after standing still
             # The agent acts again while the ended task still shows (seen as an empty grey box, 2026-12-24): first
             # both cards, then the new task's alone.
@@ -401,7 +401,7 @@ def main():
         def until(pred, secs):
             t0 = time.time()
             s = app.state()
-            while time.time() - t0 < secs and not pred(s):
+            while time.time() - t0 < secs * T.PATIENCE and not pred(s):
                 calls()
                 s = app.state()
                 time.sleep(0.1)
@@ -409,13 +409,13 @@ def main():
 
         since = time.time()
 
-        def checked(name, ok, detail=""):
+        def checked(name, ok, detail="", speed=None):
             """T.check, but skipped when the user came back during it: what is on screen is then theirs."""
-            why = watch.change() or (None if ok else T.owner_came(since, detail))
+            why = watch.change() or (None if ok and (not speed or speed[0] < speed[1]) else T.owner_came(since, detail))
             if why:
                 skip(name, why)
             else:
-                T.check(name, ok, detail)
+                T.check(name, ok, detail, speed)
 
         front("Calculator")
         watch = FrontWatch([int(calc), int(te), app.pid()])
@@ -447,8 +447,9 @@ def main():
             checked("another app's window in front covers it (below that window)",
                     [w["id"] for w in ws if w["id"] in (te_win["id"], ow)] == [te_win["id"], ow], "")
             rows = timeline(app, ow, cw, 3.5, lambda: front("Calculator"), calls)
+            # (The factors of the overlay's limits stay under its 0.2 s tick, which would bring it back by itself.)
             checked("the user raises the agent's window: the overlay is hidden for under 0.15 s",
-                    longest(rows, "buried", 3.5) < 0.15 and rows[-1][1] == "above", rows)
+                    rows[-1][1] == "above", rows, speed=(longest(rows, "buried", 3.5), 0.15, "s", 1.3))
             # The user in the agent's window with the overlay on it: the engine must read that app as the one in
             # front (an Appshot asks it), not AnyCU's overlay, the window server's frontmost window.
             said, n = [], 10
@@ -524,7 +525,8 @@ def main():
                         rows = timeline(app, ow2, tw, 2.5, lambda: front("TextEdit"))
                         buried.append(longest(rows, "buried", 2.5))
                     print(f"note: (i) the agent's app raised by activating it: overlay buried {buried} s (last: {rows})")
-                    checked("the agent's app activated: the overlay is buried for under 0.1 s", max(buried) < 0.1, buried)
+                    checked("the agent's app activated: the overlay is buried for under 0.1 s", True, buried,
+                            speed=(max(buried), 0.1, "s", 1.5))
                     for _ in range(5):
                         # (ii) the app is in front with its other window over the agent's: raise the agent's.
                         hold()
@@ -534,7 +536,7 @@ def main():
                         buried2.append(longest(rows, "buried", 2.0))
                     print(f"note: (ii) the agent's window raised in its frontmost app: overlay buried {buried2} s (last: {rows})")
                     checked("raised inside its own frontmost app: back above the window within 0.1 s",
-                            rows[-1][1] == "above" and max(buried2) < 0.1, f"{buried2} {rows}")
+                            rows[-1][1] == "above", f"{buried2} {rows}", speed=(max(buried2), 0.1, "s", 1.5))
                     # (iii) the window is moved: how long the overlay stays at the old place.
                     for i in range(5):
                         hold()
@@ -542,7 +544,8 @@ def main():
                         rows = timeline(app, ow2, tw, 2.0, lambda: winmove("TextEdit", tw, te_win["b"][0] + dx, te_win["b"][1] + dx / 2))
                         lag.append(longest(rows, "above-moved", 2.0))
                     print(f"note: (iii) the window moved: overlay at the old place {lag} s (last: {rows})")
-                    checked("the window is moved: the overlay follows within 0.1 s", rows[-1][1] == "above" and max(lag) < 0.1, f"{lag} {rows}")
+                    checked("the window is moved: the overlay follows within 0.1 s", rows[-1][1] == "above", f"{lag} {rows}",
+                            speed=(max(lag), 0.1, "s", 1.5))
                     winmove("TextEdit", tw, te_win["b"][0], te_win["b"][1])
                     time.sleep(0.5)
                 close_doc(doc2)
@@ -574,11 +577,11 @@ def main():
         t0 = time.time()
         turn_ended(app.sock)
         s, dt = app.wait(lambda s: any(t.get("end_reason") == "turn_ended" for t in s.get("tasks", [])), 3)
-        T.check("the turn-end signal ends the task within 3 s, with an end state", dt is not None and dt < 3, s)
+        T.check("the turn-end signal ends the task within 3 s, with an end state", dt is not None, s,
+                speed=(dt or 0, 3, "s"))
         s, dt = app.wait(lambda s: not s.get("visible") and s.get("streams", 1) == 0, 6)
         T.check("then no preview and no capture", dt is not None, s)
-        T.check("…within 3 s of the turn's end plus the end state (2.5 s)", time.time() - t0 < 6.5,
-                f"{time.time() - t0:.1f} s")
+        T.check("…within 3 s of the turn's end plus the end state (2.5 s)", True, speed=(time.time() - t0, 6.5, "s"))
         T.check("no task left", app.wait(lambda s: not s.get("all_tasks"), 2)[1] is not None, app.state())
         T.check("…and the awake assertion is released", not awake(app.pid()), "pmset -g assertions")
 
@@ -646,7 +649,7 @@ def main():
         app.sample("idle", 18)
         cpu = app.cpu(20)  # ps counts 0.01 s steps: 0.05 % over 20 s
         print(f"note: app CPU idle (no task): {cpu:.2f}%")
-        cpu_check("idle, the app costs under 0.5 % CPU", cpu < 0.5, f"{cpu:.2f}%")
+        cpu_check("idle, the app costs under 0.5 % CPU", cpu, 0.5)
     finally:
         try:
             mcp.close()
