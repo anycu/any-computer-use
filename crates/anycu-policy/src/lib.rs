@@ -1181,8 +1181,9 @@ impl<'a> Policy<'a> {
                     t.chars()
                         .any(|ch| matches!(ch, '\n' | '\r' | '\u{2028}' | '\u{2029}'))
                 });
+            // In a message's text only Return alone, or with Shift, is sure to be a new line.
             let key_sends = c.key.is_some_and(|k| match body {
-                true => is_send_shortcut(c.bundle_id, k),
+                true => is_send_shortcut(c.bundle_id, k) || is_modified_return(k),
                 false => is_send_key(c.bundle_id, k),
             });
             if text_breaks || key_sends {
@@ -1544,10 +1545,19 @@ pub fn is_send_key(bundle_id: &str, k: &str) -> bool {
     is_return_key(k) || is_send_shortcut(bundle_id, k)
 }
 
+/// Return or Enter with anything but Shift (a modifier, or a word this doesn't know as one): what
+/// sends in most apps that write mail.
+fn is_modified_return(k: &str) -> bool {
+    let (mods, keys) = key_parts(k);
+    is_return_key(k) && (keys.len() != 1 || mods.iter().any(|m| m != "shift"))
+}
+
 /// True if `k` is this app's own shortcut for sending.
 fn is_send_shortcut(bundle_id: &str, k: &str) -> bool {
     let (mut mods, keys) = key_parts(k);
     mods.sort();
+    // (A modifier named twice is held once.)
+    mods.dedup();
     let b = bundle_id.to_lowercase();
     SEND_SHORTCUTS.iter().any(|(app, m, key)| {
         let mut want: Vec<String> = m.iter().map(|x| x.to_string()).collect();
@@ -2581,7 +2591,13 @@ mod tests {
                     "{text:?} {key:?} {in_web}"
                 );
             }
-            for key in ["cmd+Return", "enter+command"] {
+            for key in [
+                "cmd+Return",
+                "enter+command",
+                "cmd+cmd+return",
+                "cmd+shift+return",
+                "ctrl+enter",
+            ] {
                 match p.check(&Check {
                     text: None,
                     key: Some(key),
@@ -3785,6 +3801,19 @@ mod tests {
         for k in ["cmd+return", "return+cmd", "cmd+enter", "Enter+Command"] {
             assert!(is_send_shortcut("com.microsoft.Outlook", k), "{k}");
             assert!(is_send_shortcut("com.superhuman.electron", k), "{k}");
+        }
+        assert!(is_send_shortcut("com.apple.mail", "cmd+command+shift+d"));
+        for k in [
+            "cmd+return",
+            "ctrl+enter",
+            "alt+return",
+            "cmd+shift+return",
+            "fn+return",
+        ] {
+            assert!(is_modified_return(k), "{k}");
+        }
+        for k in ["return", "shift+enter", "cmd+a"] {
+            assert!(!is_modified_return(k), "{k}");
         }
         assert!(!is_send_shortcut("com.microsoft.Outlook", "return"));
         assert!(!is_send_shortcut("com.apple.mail", "cmd+return"));
