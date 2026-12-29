@@ -34,5 +34,5 @@ cargo +nightly-2026-12-20 fuzz tmin site fuzz/artifacts/site/crash-…   # the s
 Fix the cause, with a unit test beside the code that fails before the fix. A crash may be a promise that is too strong:
 then correct the target and say why there.
 
-On GitHub (`.github/workflows/fuzz.yml`) each target runs for a minute on a pull request, and for twenty every week.
+On GitHub (`.github/workflows/fuzz.yml`) each target runs for ten minutes every night, one machine at a time. A pull request that touches the code fuzzes `settings` for a minute: the other targets need a Mac.
 The nightly compiler and cargo-fuzz are pinned there and above: change them together.
