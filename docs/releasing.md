@@ -58,15 +58,17 @@ A version for testers is a pre-release: `0.2.0-beta.1`.
 
 1. Set `version` in `Cargo.toml` (`1.2.3`, or `1.2.3-beta.1`), run `cargo check` so `Cargo.lock` follows, and
    give the version its own section in `CHANGELOG.md`: `## [1.2.3] - 2027-01-31`. That section becomes the text
-   of the release.
+   of the release, and the workflow adds how to install and check it ("The page of a release", below).
 2. Run `scripts/check.sh --release` on an idle Mac. It is the gate for a build given to other people.
 3. Commit, then tag that commit and push the tag: `git tag v1.2.3 && git push origin v1.2.3`.
-4. Approve the run: GitHub asks you on the workflow's page. It then builds the files and makes a draft on the Releases page. It fails if the tag, the
+4. Approve the run: GitHub asks you on the workflow's page. It then builds the files and makes a draft on the Releases page. A run
+   that got no Mac within a quarter of an hour is cancelled: start it again ("Re-run failed jobs") and approve again. It fails if the tag, the
    version in `Cargo.toml` and the changelog don't agree, or if a secret is missing. A version with
    a hyphen becomes a pre-release, which `install.sh`, the `latest` links and so installed copies skip. The app
    itself shows only the number: someone who has `1.2.3-beta.1` is not offered `1.2.3`, so give the final one a higher number.
 5. Check the draft (below), then publish it. From that moment every installed copy finds it within a day
-   and offers it.
+   and offers it. Its text can still be edited afterwards; its files and its tag can't, and a deleted release's tag
+   can never be used again.
 6. Give the new cask to the Homebrew tap (below). Not for a pre-release.
 7. Set `version` to the next one with `-dev` (`1.2.4-dev`).
 
@@ -147,6 +149,18 @@ command in Terminal. If macOS asks a question instead of refusing, note it, answ
 **If AnyCU doesn't come back** at all: is `/Applications/AnyCU.app` there, and which version is it (Finder → Get Info)? Open it by hand. The
 file `~/Library/Application Support/AnyCU/v2/update-failed` holds the reason if there was one.
 
+## The page of a release
+
+A release's page is read by people who decide whether to install or update, so it holds what they need and nothing else:
+
+1. One or two sentences on what this version brings, in the words of someone who uses AnyCU.
+2. `### Added`, `### Changed`, `### Fixed`: one entry per thing a user notices, ending with the pull request that made it,
+   `([#12](https://github.com/anycu/any-computer-use/pull/12))`. An entry says what is different now, not how the fault was found.
+3. Install, Verify and the link to all changes since the release before: the workflow writes these, the same every time.
+
+What a version went through on the way (a build that had to be repeated, a test that was run twice, who decided what)
+belongs in none of it. A limit of the product is said as a fact, where people look for it: `SECURITY.md` and `docs/`.
+
 ## Before you publish a draft
 
 1. Download the files (`gh release download v1.2.3 --dir release-check`) and run the checks below on them.
@@ -171,7 +185,7 @@ shasum -a 256 --ignore-missing -c SHA256SUMS
 ```
 
 **Where it was built.** This proves that GitHub built the file from this repository. It needs the
-[GitHub CLI](https://cli.github.com), and works for releases made while the repository is public:
+[GitHub CLI](https://cli.github.com), and works for 0.2.0 and every release after it:
 
 ```bash
 gh attestation verify AnyCU.dmg --repo anycu/any-computer-use

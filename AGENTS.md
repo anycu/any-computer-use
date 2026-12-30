@@ -427,6 +427,14 @@ folders) and `ANYCU_TRACE=1` (step timings in the headless log); always scope te
 
 ## Conventions
 - Plain product names (no theatre words): Preview, Pause, Stop all, Blocked apps, Activity, Approvals.
+- **What people outside read** (release pages, the changelog, the README, the website, titles and texts of pull requests and
+  issues, commit messages on `main`) is written for a stranger who wants to use AnyCU, trust it or change it. It says what
+  AnyCU does, what changed, what to do and how to check it. It never tells how the work went: no account of what failed on
+  the way, no reason that is about the project and not the product (a machine that was busy, a build that was repeated), no
+  dates of when something was seen, nobody's own computer. A limit of the product is a fact, said once where people look
+  for it (`SECURITY.md`, `docs/`); it is not an apology. A fact people need in order to trust a file is given without its
+  story ("from 0.2.0 on, a release carries GitHub's attestation"). Short titles: what changes, in under 70 characters.
+  The page of a release: `docs/releasing.md`.
 - Settings (`SettingsView.swift`): sidebar panes General, Agents, Apps, Approvals, Browsers, Preview, Privacy, Advanced,
   each a grouped `Form` of native controls with subtitles; a sidebar search over `SettingItem.all` (a new row gets an entry
   there and `.settingRow(id)`). Lists save on Return or +, never per keystroke. Activity is its own window, About the
