@@ -5,6 +5,8 @@ All notable changes to AnyCU are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
 ### Added
 
 - Answers in chat: AnyCU's questions can also be answered in the agent's own chat, in apps that support MCP elicitation. The first answer
