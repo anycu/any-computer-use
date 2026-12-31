@@ -117,7 +117,8 @@ pub enum Autonomy {
     #[default]
     Balanced,
     /// Ask only before paying, sign-ins (handed to the user), sensitive text typed into a web page, a terminal,
-    /// pasting the user's clipboard and opening files on this Mac in a browser. Files given to a website don't ask.
+    /// pasting the user's clipboard and opening files on this Mac in a browser. Files given to a website don't ask,
+    /// except private ones and ones AnyCU can't name.
     /// Blocked apps, blocked websites and password fields stay off-limits.
     Autonomous,
 }

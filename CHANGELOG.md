@@ -7,8 +7,8 @@ All notable changes to AnyCU are recorded here. The format follows
 
 ### Changed
 
-- **Autonomous.** Giving files to a website no longer asks in Autonomous, nor in a browser set to Full access. Balanced
-  and Ask every step ask as before. ([#34](https://github.com/anycu/any-computer-use/pull/34))
+- **Autonomous.** Giving files to a website no longer asks in Autonomous. Hidden files, files in a Library folder, key
+  and password stores, and files AnyCU can't name still ask. Balanced and Ask every step ask as before. ([#34](https://github.com/anycu/any-computer-use/pull/34))
 
 ## [0.2.0] - 2026-12-31
 

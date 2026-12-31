@@ -813,7 +813,7 @@ struct ApprovalsPane: View {
             } header: {
                 Text("Asked in every mode")
             } footer: {
-                Text("Turning one off loosens a rule. Autonomous asks only these and what has no switch: pasting your clipboard, opening files on this Mac in a browser, and the first use of an app you set to \"Ask first\". It doesn't ask before files go to a website.")
+                Text("Turning one off loosens a rule. Autonomous asks only these and what has no switch: pasting your clipboard, opening files on this Mac in a browser, and the first use of an app you set to \"Ask first\". It doesn't ask before files go to a website, except hidden files, key files and files it can't name.")
             }
             Section {
                 Toggle(isOn: setting(\.approvals.ask_for_risky_buttons, default: true)) {

@@ -407,6 +407,27 @@ pub struct FileEffect<'a> {
     pub from_clipboard: bool,
 }
 
+/// A file that holds keys or settings rather than work: a hidden file or one in a hidden folder
+/// (`.ssh`, `.aws`, `.env`), anything in a Library folder (keychains, app data, browser profiles), and key
+/// and password stores by their ending. Such a file never goes to a website unasked.
+fn private_file(path: &str) -> bool {
+    const ENDINGS: [&str; 9] = [
+        ".pem",
+        ".key",
+        ".p12",
+        ".pfx",
+        ".keychain",
+        ".keychain-db",
+        ".kdbx",
+        ".ovpn",
+        ".gpg",
+    ];
+    let low = path.to_lowercase();
+    path.split('/')
+        .any(|part| part.starts_with('.') || part == "Library")
+        || ENDINGS.iter().any(|e| low.ends_with(e))
+}
+
 fn file_names(items: &[String], max: usize) -> String {
     let name = |p: &String| {
         p.rsplit('/')
@@ -968,15 +989,21 @@ impl<'a> Policy<'a> {
             return deny("press_key won't paste the user's clipboard. Use the paste tool with the text you want to insert.".into());
         }
         let a = &self.settings.approvals;
-        // Autonomous, and an app with Full access, ask only before paying, about the user's clipboard and
-        // what has a switch of its own (sensitive text, a terminal).
+        // Autonomous, and an app with Full access, don't ask about risky actions.
         let free = tier == Tier::Full || a.autonomy == Autonomy::Autonomous;
         // Finder's Paste Item / Move Item Here act on the files on the user's clipboard: always ask,
         // naming them, whatever the app's tier or the autonomy setting. Files handed to a website
-        // leave the Mac: asked about unless the agent works on its own.
+        // leave the Mac: asked about too, except in Autonomous, the mode the user chose for that (an
+        // app's Full access alone is no such choice). Even there files AnyCU can't name ask, and
+        // private ones (`private_file`): those are what a page that misleads the agent is after.
+        let unasked = |e: &FileEffect| {
+            a.autonomy == Autonomy::Autonomous
+                && !e.items.is_empty()
+                && !e.items.iter().any(|p| private_file(p))
+        };
         if c.need != Need::See
             && let Some(e) = &c.effect
-            && (e.from_clipboard || (!free && e.op == FileOp::Share && e.dest.is_some()))
+            && (e.from_clipboard || (e.op == FileOp::Share && e.dest.is_some() && !unasked(e)))
             && let Some(d) = self.file_decision(c, e)
         {
             return d;
@@ -1067,6 +1094,14 @@ impl<'a> Policy<'a> {
             c.sign_in == Some(true) || c.target.is_some_and(|t| t.secure || signs_in_with(t.label));
         if signs_in || !self.tells_every_question() {
             return false;
+        }
+        // Files for a website: Autonomous lets most of them go, but the chat's yes to that question
+        // is the agent's own word that a file may leave the Mac.
+        if c.effect
+            .as_ref()
+            .is_some_and(|e| e.op == FileOp::Share && e.dest.is_some())
+        {
+            return self.chat_answers_all(c.agent);
         }
         let mut s = self.settings.clone();
         s.approvals.autonomy = Autonomy::Autonomous;
@@ -2257,24 +2292,47 @@ mod tests {
             }
             d => panic!("{d:?}"),
         }
-        // Autonomous doesn't ask, nor does a browser with Full access: the agent works on its own there.
+        // Autonomous doesn't ask: the agent works on its own there. A browser's Full access alone is
+        // no such choice.
         let mut auto = Settings::default();
         auto.approvals.autonomy = Autonomy::Autonomous;
         assert_eq!(Policy::new(&auto).check(&c), Decision::Allow);
         let mut full = Settings::default();
         let chrome = "com.google.Chrome".to_string();
         full.apps.rules.insert(chrome, Tier::Full);
-        assert_eq!(Policy::new(&full).check(&c), Decision::Allow);
+        assert!(matches!(Policy::new(&full).check(&c), Decision::Ask { .. }));
         // Every step asks, as Balanced does.
         let mut step = Settings::default();
         step.approvals.autonomy = Autonomy::AskEveryStep;
         assert!(matches!(Policy::new(&step).check(&c), Decision::Ask { .. }));
-        // No files named: AnyCU can't tell what goes out, so it asks as well.
+        // No files named: AnyCU can't tell what goes out, so it asks as well, in Autonomous too.
         c.effect = Some(FileEffect {
             items: &[],
             ..share
         });
-        assert!(matches!(Policy::new(&s).check(&c), Decision::Ask { .. }));
+        for s in [&s, &auto] {
+            assert!(matches!(Policy::new(s).check(&c), Decision::Ask { .. }));
+        }
+        // Keys and settings ask in Autonomous too, alone or among other files.
+        for private in [
+            "/Users/x/.ssh/id_ed25519",
+            "/Users/x/.aws/credentials",
+            "/Users/x/project/.env",
+            "/Users/x/Library/Keychains/login.keychain-db",
+            "/Users/x/Documents/server.PEM",
+        ] {
+            let items = vec!["/Users/x/Pictures/a.jpg".to_string(), private.to_string()];
+            let with = Check {
+                effect: Some(FileEffect {
+                    items: &items,
+                    ..share
+                }),
+                ..c
+            };
+            let d = Policy::new(&auto).check(&with);
+            assert!(matches!(d, Decision::Ask { .. }), "{private}");
+        }
+        assert!(!private_file("/Users/x/Documents/Library card.pdf"));
     }
 
     #[test]
@@ -3174,12 +3232,14 @@ mod tests {
                 assert!(!chat(s, &signs_in), "{what}, and a sign-in");
             }
         }
-        // Files for a website are asked about outside Autonomous only: the chat may answer that.
+        // Files for a website: Autonomous doesn't ask about them, but where they are asked about the
+        // chat answers only for an agent that is opted in.
         let upload = Check {
             effect: Some(file("example.com", false)),
             ..base("Upload")
         };
-        assert!(chat(&Settings::default(), &upload) && chat(&every_step, &upload));
+        assert!(!chat(&Settings::default(), &upload) && !chat(&every_step, &upload));
+        assert!(chat(&opted_in(Settings::default()), &upload));
         let mut auto = Settings::default();
         auto.approvals.autonomy = Autonomy::Autonomous;
         assert_eq!(Policy::new(&auto).check(&upload), Decision::Allow);
