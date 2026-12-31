@@ -7,26 +7,35 @@ All notable changes to AnyCU are recorded here. The format follows
 
 ## [0.2.0] - 2026-12-31
 
+**Answer from your chat**
+
+AnyCU's questions now reach you in your agent's own chat, so you can say yes or no from wherever you are. Writing a mail
+no longer asks at every line, and agents keep working through an update.
+
 ### Added
 
-- Answers in chat: AnyCU's questions can also be answered in the agent's own chat, in apps that support MCP elicitation. The first answer
-  counts, there or on the Mac. On for every agent; Settings → Agents turns it off. With "Confirm with Touch ID to loosen a rule" on, the agents you already have, and new ones, start with it off. Paying and the other questions asked in every
-  mode go to the chat only in Autonomous, or for an agent you allow it for. Sign-ins and new programs always stay on the Mac.
-- An agent's app that shows progress now says when a call waits for your answer, and where you can give it.
+- **Answers in chat.** AnyCU's questions also show in the agent's own chat, in apps that support MCP elicitation. The
+  first answer counts, there or on the Mac. ([#21](https://github.com/anycu/any-computer-use/pull/21), [#28](https://github.com/anycu/any-computer-use/pull/28))
+  - Paying and the other questions asked in every mode go to the chat only in Autonomous, or for an agent you allow it for.
+  - Sign-ins and new programs always stay on the Mac.
+  - On for every agent; Settings → Agents turns it off. With "Confirm with Touch ID to loosen a rule" on, it starts off.
+- **A waiting call says so.** An agent's app that shows progress says when a call waits for your answer, and where you
+  can give it. ([#21](https://github.com/anycu/any-computer-use/pull/21))
 
 ### Fixed
 
-- Writing a mail in Outlook, Mail, Spark or Superhuman no longer asks before every Return or pasted line break: in the
-  text of a mail they only start a new line. The Send button, the app's send shortcut and Return anywhere else in a mail app still ask.
-- Connecting Codex no longer adds a second `tool_timeout_sec` to an entry that writes it as a table (`tool_timeout_sec.x = …`).
-  Codex could not load its config after that.
-- After an update, an agent that was already running goes on without a restart. It was asked about as a new program
-  ("… (other program)") once the old app's files were deleted.
+- **Mail.** Writing a mail in Outlook, Mail, Spark or Superhuman no longer asks before every Return or pasted line break.
+  The Send button, the app's send shortcut and Return anywhere else in a mail app still ask. ([#26](https://github.com/anycu/any-computer-use/pull/26))
+- **Codex.** Connecting Codex no longer breaks a config that writes `tool_timeout_sec` as a table. ([#25](https://github.com/anycu/any-computer-use/pull/25))
+- **Updates.** Agents that are running during an update keep working, without a restart and without being asked about
+  again. ([#30](https://github.com/anycu/any-computer-use/pull/30))
 
 ## [0.1.0] - 2026-12-28
 
-The first public release of AnyCU: computer use for any agent, on Macs with Apple silicon and macOS 26 or
-later.
+**The first public release**
+
+Computer use for any agent, on Macs with Apple silicon and macOS 26 or later. Claude Code, Codex and any MCP agent
+work in the apps on your Mac, in the background, with a cursor of their own.
 
 ### Added
 

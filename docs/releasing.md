@@ -57,16 +57,18 @@ A version for testers is a pre-release: `0.2.0-beta.1`.
 ## Make a release
 
 1. Set `version` in `Cargo.toml` (`1.2.3`, or `1.2.3-beta.1`), run `cargo check` so `Cargo.lock` follows, and
-   give the version its own section in `CHANGELOG.md`: `## [1.2.3] - 2027-01-31`. That section becomes the text
-   of the release.
+   give the version its own section in `CHANGELOG.md`: `## [1.2.3] - 2027-01-31`, with its headline and summary
+   ("The page of a release", below). That section becomes the page of the release.
 2. Run `scripts/check.sh --release` on an idle Mac. It is the gate for a build given to other people.
 3. Commit, then tag that commit and push the tag: `git tag v1.2.3 && git push origin v1.2.3`.
-4. Approve the run: GitHub asks you on the workflow's page. It then builds the files and makes a draft on the Releases page. It fails if the tag, the
+4. Approve the run: GitHub asks you on the workflow's page. It then builds the files and makes a draft on the Releases page. A run
+   that got no Mac within a quarter of an hour is cancelled: start it again ("Re-run failed jobs") and approve again. It fails if the tag, the
    version in `Cargo.toml` and the changelog don't agree, or if a secret is missing. A version with
    a hyphen becomes a pre-release, which `install.sh`, the `latest` links and so installed copies skip. The app
    itself shows only the number: someone who has `1.2.3-beta.1` is not offered `1.2.3`, so give the final one a higher number.
 5. Check the draft (below), then publish it. From that moment every installed copy finds it within a day
-   and offers it.
+   and offers it. Its text can still be edited afterwards; its files and its tag can't, and a deleted release's tag
+   can never be used again.
 6. Give the new cask to the Homebrew tap (below). Not for a pre-release.
 7. Set `version` to the next one with `-dev` (`1.2.4-dev`).
 
@@ -147,6 +149,38 @@ command in Terminal. If macOS asks a question instead of refusing, note it, answ
 **If AnyCU doesn't come back** at all: is `/Applications/AnyCU.app` there, and which version is it (Finder → Get Info)? Open it by hand. The
 file `~/Library/Application Support/AnyCU/v2/update-failed` holds the reason if there was one.
 
+## The page of a release
+
+A release's page is read by people who decide whether to install or update. It is written once, as the version's section
+of `CHANGELOG.md`, and the workflow makes the page from it. Every release has the same parts in the same order:
+
+| Part | In `CHANGELOG.md` | Rule |
+|---|---|---|
+| Headline | The first line, all of it in bold: `**Answer from your chat**` | What this version is about for someone who uses AnyCU, in six words or fewer, no full stop. A release of fixes only: `**Fixes for Chrome and Finder**`. The workflow stops without one. |
+| Summary | The paragraph after it | One or two sentences. What you can do now that you couldn't before. |
+| Notice | `> [!IMPORTANT]` and a line starting with `> ` | Only when someone must do something after updating, or loses something they relied on. Most releases have none. |
+| Changes | `### Security`, `### Added`, `### Changed`, `### Fixed`, `### Removed`, in this order, only those that have entries | One entry per thing a user notices. |
+| Install, Verify, all changes | Not in the changelog | The workflow writes them, the same every time. |
+
+An entry:
+
+```markdown
+- **Mail.** Writing a mail no longer asks before every Return. The Send button still asks.
+  ([#26](https://github.com/anycu/any-computer-use/pull/26))
+  - A detail that only some readers need goes one level below.
+```
+
+- It opens with two or three words in bold: the name of what is new under Added, the part of AnyCU it is about under the
+  others (Mail, Codex, Chrome, Finder, Updates, Settings…). Someone looking for one thing finds it without reading the rest.
+- It says what is different now, in the present tense, not how the fault was found.
+- It ends with the pull request that made it. A change by someone outside the project ends with `Thanks @name.`: GitHub
+  then shows them on the page.
+- A section with more than seven entries is grouped under `####` headings: Agents, Apps and browsers, Staying in charge,
+  Privacy, Install and updates.
+- A picture only where the change is something you see, one for each such entry, drawn by `--render-ui` or taken of a
+  test page: never of anybody's own screen.
+- No emoji in headings, no counts of commits, nothing about how the version was made (`AGENTS.md`, Conventions).
+
 ## Before you publish a draft
 
 1. Download the files (`gh release download v1.2.3 --dir release-check`) and run the checks below on them.
@@ -171,7 +205,7 @@ shasum -a 256 --ignore-missing -c SHA256SUMS
 ```
 
 **Where it was built.** This proves that GitHub built the file from this repository. It needs the
-[GitHub CLI](https://cli.github.com), and works for releases made while the repository is public:
+[GitHub CLI](https://cli.github.com), and works for 0.2.0 and every release after it:
 
 ```bash
 gh attestation verify AnyCU.dmg --repo anycu/any-computer-use

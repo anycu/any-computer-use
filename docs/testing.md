@@ -133,7 +133,7 @@ run (`scripts/check.sh --release`), every limit is exact.
 
 - [OpenSSF Best Practices](https://www.bestpractices.dev), level "passing", and the [OSPS Baseline](https://baseline.openssf.org),
   level 1, are what the project aims at. Neither has been applied for yet.
-- A release carries GitHub's attestation of the commit and the workflow that built it ([SLSA](https://slsa.dev), Build level 2).
+- From 0.2.0 on, a release carries GitHub's attestation of the commit and the workflow that built it ([SLSA](https://slsa.dev), Build level 2).
   Anyone can check it: `gh attestation verify AnyCU.dmg --repo anycu/any-computer-use`.
 - Two things a project of one person can't have, and AnyCU doesn't claim: a second person who reads every change, and a review
   from outside.
