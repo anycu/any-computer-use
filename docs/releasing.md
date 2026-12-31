@@ -59,7 +59,9 @@ A version for testers is a pre-release: `0.2.0-beta.1`.
 1. Set `version` in `Cargo.toml` (`1.2.3`, or `1.2.3-beta.1`), run `cargo check` so `Cargo.lock` follows, and
    give the version its own section in `CHANGELOG.md`: `## [1.2.3] - 2027-01-31`, with its headline and summary
    ("The page of a release", below). That section becomes the page of the release.
-2. Run `scripts/check.sh --release` on an idle Mac. It is the gate for a build given to other people.
+2. Test what the release changes, on an idle Mac. A release whose changes sit in one part of AnyCU runs
+   `scripts/check.sh --smoke` and the suites that cover that part, each once (`AGENTS.md`, Verify, names them). A release
+   that reaches across the core, or one you are unsure about, runs everything: `scripts/check.sh --release`.
 3. Commit, then tag that commit and push the tag: `git tag v1.2.3 && git push origin v1.2.3`.
 4. Approve the run: GitHub asks you on the workflow's page. It then builds the files and makes a draft on the Releases page. A run
    that got no Mac within a quarter of an hour is cancelled: start it again ("Re-run failed jobs") and approve again. It fails if the tag, the

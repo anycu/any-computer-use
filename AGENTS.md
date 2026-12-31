@@ -86,7 +86,8 @@ source scripts/dev-env.sh     # sets CARGO_TARGET_DIR, DEVELOPER_DIR, ANYCU_DEV_
 - Before you install a build of your own: `scripts/check.sh --smoke` (about a minute and a half: the quick checks, the build, the engine suite), plus
   the suites of whatever your change touches.
 - Everything (`scripts/check.sh`) is a background job for when the Mac is idle, after a change that reaches across
-  the core. `--release` is the gate for a build given to other people.
+  the core. Before a build is given to other people: `--release` when the changes reach across the core, else the smoke
+  check and the suites of what changed (`docs/releasing.md`).
 - `dist/AnyCU.app` is a dev build: the app's permissions without its rules. A check run removes the one it
   built; don't leave one around when you are done, and never use its `--cli` or `ANYCU_AUTO_APPROVE` outside
   tests. Never read or edit the installed app's `settings.json`, `settings.key` or `settings.sig`; tests use `ANYCU_DIR`.
