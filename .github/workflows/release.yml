@@ -47,14 +47,21 @@ jobs:
           fi
           # That version's section of the changelog, without its heading.
           # A release's page shows every line break, the changelog is wrapped: each paragraph and entry becomes one line.
+          # The section opens with its headline, one line in bold, which is a heading on the page.
           awk -v heading="## [$version]" '/^## / { on = index($0, heading) == 1; next } on' CHANGELOG.md | awk '
             /^```/ { code = !code }
-            code || /^$/ || /^#/ || /^```/ || /^\|/ { if (buf != "") print buf; buf = ""; print; next }
+            code || /^$/ || /^#/ || /^```/ || /^\|/ || /^>/ { if (buf != "") print buf; buf = ""; print; next }
             /^ *[-*] / || /^ *[0-9]+\. / { if (buf != "") print buf; buf = $0; next }
             { sub(/^ +/, ""); buf = (buf == "" ? $0 : buf " " $0) }
-            END { if (buf != "") print buf }' > "$RUNNER_TEMP/out/notes.md"
+            END { if (buf != "") print buf }' | awk '
+            NF && !seen { seen = 1; if (/^\*\*.+\*\*$/) { sub(/^\*\*/, "## "); sub(/\*\*$/, "") } }
+            { print }' > "$RUNNER_TEMP/out/notes.md"
           if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/out/notes.md"; then
             echo "::error::CHANGELOG.md has no section [$version]."
+            exit 1
+          fi
+          if ! grep -m1 '[^[:space:]]' "$RUNNER_TEMP/out/notes.md" | grep -q '^## '; then
+            echo "::error::The section [$version] of CHANGELOG.md must open with its headline: one line, all of it in bold."
             exit 1
           fi
 
@@ -177,19 +184,42 @@ jobs:
         run: |
           pre=""
           case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; esac
-          # After the changelog's section, the same on every release's page: how to install it, how to check it,
-          # and the changes since the release before (the newest one published).
+          # After the changelog's section, the same on every release's page: how to install it, how to check it
+          # (folded away), and the changes since the release before (the newest one published).
           before="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)"
-          {
-            printf '\n### Install\n\nFor Macs with Apple silicon, on macOS 26 or later. In Terminal:\n\n'
-            printf '```bash\ncurl -fsSL https://raw.githubusercontent.com/%s/main/install.sh | sh\n```\n\n' "$GITHUB_REPOSITORY"
-            printf 'An installed AnyCU offers this version by itself. Settings → General → Updates → Check Now asks at once.\n'
-            printf '\n### Verify\n\n`SHA256SUMS` holds the checksum of every file, the app carries AnyCU'"'"'s own signature, and GitHub records where the files were built:\n\n'
-            printf '```bash\nshasum -a 256 --ignore-missing -c SHA256SUMS\n'
-            [ "$PROVENANCE" = skipped ] || printf 'gh attestation verify AnyCU.dmg --repo %s\n' "$GITHUB_REPOSITORY"
-            printf '```\n\n[Check a download](https://github.com/%s/blob/%s/docs/releasing.md#check-a-download) has every step.\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME"
-            [ -z "$before" ] || printf '\n**Full changelog:** https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$before" "$GITHUB_REF_NAME"
-          } >> notes.md
+          checks="shasum -a 256 --ignore-missing -c SHA256SUMS" built=""
+          if [ "$PROVENANCE" != skipped ]; then
+            checks="$checks"$'\n'"gh attestation verify AnyCU.dmg --repo $GITHUB_REPOSITORY"
+            built=" GitHub records where the files were built."
+          fi
+          cat >> notes.md <<EOF
+
+          ---
+
+          ### Install
+
+          For Macs with Apple silicon, on macOS 26 or later:
+
+          \`\`\`bash
+          curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/install.sh | sh
+          \`\`\`
+
+          Already installed? AnyCU offers this version by itself, and Settings → General → Updates → Check Now asks at once.
+
+          <details>
+          <summary><b>Verify this download</b></summary>
+
+          \`SHA256SUMS\` holds the checksum of every file, and the app carries AnyCU's own signature.$built
+
+          \`\`\`bash
+          $checks
+          \`\`\`
+
+          [Check a download](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/releasing.md#check-a-download) has every step.
+
+          </details>
+          EOF
+          [ -z "$before" ] || printf '\n**Full changelog:** [%s...%s](https://github.com/%s/compare/%s...%s)\n' "$before" "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$before" "$GITHUB_REF_NAME" >> notes.md
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag ${pre:+"$pre"} \
             --title "AnyCU ${GITHUB_REF_NAME#v}" --notes-file notes.md AnyCU.dmg AnyCU.zip VERSION anycu.rb SHA256SUMS
           {

@@ -103,7 +103,8 @@ decides safety or what people install ([CODEOWNERS](.github/CODEOWNERS)) take lo
 3. The matching section of [docs/behaviour.md](docs/behaviour.md) updated. Read it before you change that
    code: its rules are binding.
 4. A line under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md), if a person who uses AnyCU would notice the
-   change. It needs no version: [the release chooses the number](docs/releasing.md#which-number).
+   change. It opens with two or three words in bold and ends with the pull request
+   ([how an entry is written](docs/releasing.md#the-page-of-a-release)). It needs no version: [the release chooses the number](docs/releasing.md#which-number).
 5. One change in one pull request. It is merged by squash, so its title becomes the commit: say what changes, in
    plain words.
 

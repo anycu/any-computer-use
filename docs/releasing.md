@@ -57,8 +57,8 @@ A version for testers is a pre-release: `0.2.0-beta.1`.
 ## Make a release
 
 1. Set `version` in `Cargo.toml` (`1.2.3`, or `1.2.3-beta.1`), run `cargo check` so `Cargo.lock` follows, and
-   give the version its own section in `CHANGELOG.md`: `## [1.2.3] - 2027-01-31`. That section becomes the text
-   of the release, and the workflow adds how to install and check it ("The page of a release", below).
+   give the version its own section in `CHANGELOG.md`: `## [1.2.3] - 2027-01-31`, with its headline and summary
+   ("The page of a release", below). That section becomes the page of the release.
 2. Run `scripts/check.sh --release` on an idle Mac. It is the gate for a build given to other people.
 3. Commit, then tag that commit and push the tag: `git tag v1.2.3 && git push origin v1.2.3`.
 4. Approve the run: GitHub asks you on the workflow's page. It then builds the files and makes a draft on the Releases page. A run
@@ -151,15 +151,35 @@ file `~/Library/Application Support/AnyCU/v2/update-failed` holds the reason if 
 
 ## The page of a release
 
-A release's page is read by people who decide whether to install or update, so it holds what they need and nothing else:
+A release's page is read by people who decide whether to install or update. It is written once, as the version's section
+of `CHANGELOG.md`, and the workflow makes the page from it. Every release has the same parts in the same order:
 
-1. One or two sentences on what this version brings, in the words of someone who uses AnyCU.
-2. `### Added`, `### Changed`, `### Fixed`: one entry per thing a user notices, ending with the pull request that made it,
-   `([#12](https://github.com/anycu/any-computer-use/pull/12))`. An entry says what is different now, not how the fault was found.
-3. Install, Verify and the link to all changes since the release before: the workflow writes these, the same every time.
+| Part | In `CHANGELOG.md` | Rule |
+|---|---|---|
+| Headline | The first line, all of it in bold: `**Answer from your chat**` | What this version is about for someone who uses AnyCU, in six words or fewer, no full stop. A release of fixes only: `**Fixes for Chrome and Finder**`. The workflow stops without one. |
+| Summary | The paragraph after it | One or two sentences. What you can do now that you couldn't before. |
+| Notice | `> [!IMPORTANT]` and a line starting with `> ` | Only when someone must do something after updating, or loses something they relied on. Most releases have none. |
+| Changes | `### Security`, `### Added`, `### Changed`, `### Fixed`, `### Removed`, in this order, only those that have entries | One entry per thing a user notices. |
+| Install, Verify, all changes | Not in the changelog | The workflow writes them, the same every time. |
 
-What a version went through on the way (a build that had to be repeated, a test that was run twice, who decided what)
-belongs in none of it. A limit of the product is said as a fact, where people look for it: `SECURITY.md` and `docs/`.
+An entry:
+
+```markdown
+- **Mail.** Writing a mail no longer asks before every Return. The Send button still asks.
+  ([#26](https://github.com/anycu/any-computer-use/pull/26))
+  - A detail that only some readers need goes one level below.
+```
+
+- It opens with two or three words in bold: the name of what is new under Added, the part of AnyCU it is about under the
+  others (Mail, Codex, Chrome, Finder, Updates, Settings…). Someone looking for one thing finds it without reading the rest.
+- It says what is different now, in the present tense, not how the fault was found.
+- It ends with the pull request that made it. A change by someone outside the project ends with `Thanks @name.`: GitHub
+  then shows them on the page.
+- A section with more than seven entries is grouped under `####` headings: Agents, Apps and browsers, Staying in charge,
+  Privacy, Install and updates.
+- A picture only where the change is something you see, one for each such entry, drawn by `--render-ui` or taken of a
+  test page: never of anybody's own screen.
+- No emoji in headings, no counts of commits, nothing about how the version was made (`AGENTS.md`, Conventions).
 
 ## Before you publish a draft
 
