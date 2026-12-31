@@ -409,23 +409,33 @@ pub struct FileEffect<'a> {
 
 /// A file that holds keys or settings rather than work: a hidden file or one in a hidden folder
 /// (`.ssh`, `.aws`, `.env`), anything in a Library folder (keychains, app data, browser profiles), and key
-/// and password stores by their ending. Such a file never goes to a website unasked.
+/// and password stores by their name or ending. Such a file never goes to a website unasked. It goes
+/// by the path alone, so a key under another name is not known as one.
 fn private_file(path: &str) -> bool {
-    const ENDINGS: [&str; 9] = [
+    const ENDINGS: [&str; 15] = [
         ".pem",
         ".key",
+        ".p8",
         ".p12",
         ".pfx",
+        ".pkcs12",
+        ".ppk",
+        ".jks",
+        ".keystore",
         ".keychain",
         ".keychain-db",
         ".kdbx",
         ".ovpn",
         ".gpg",
+        ".asc",
     ];
+    const NAMES: [&str; 5] = ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "credentials"];
     let low = path.to_lowercase();
+    let name = low.rsplit('/').next().unwrap_or(&low);
     path.split('/')
         .any(|part| part.starts_with('.') || part == "Library")
         || ENDINGS.iter().any(|e| low.ends_with(e))
+        || NAMES.iter().any(|n| name.starts_with(n))
 }
 
 fn file_names(items: &[String], max: usize) -> String {
@@ -2320,6 +2330,11 @@ mod tests {
             "/Users/x/project/.env",
             "/Users/x/Library/Keychains/login.keychain-db",
             "/Users/x/Documents/server.PEM",
+            "/Users/x/Desktop/backup/id_rsa",
+            "/Users/x/Desktop/id_ed25519.pub",
+            "/Users/x/Downloads/Credentials.csv",
+            "/Users/x/Downloads/AuthKey_ABC.p8",
+            "/Users/x/Documents/release.keystore",
         ] {
             let items = vec!["/Users/x/Pictures/a.jpg".to_string(), private.to_string()];
             let with = Check {
