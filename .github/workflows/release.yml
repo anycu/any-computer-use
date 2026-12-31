@@ -60,7 +60,7 @@ jobs:
             echo "::error::CHANGELOG.md has no section [$version]."
             exit 1
           fi
-          if ! grep -m1 '[^[:space:]]' "$RUNNER_TEMP/out/notes.md" | grep -q '^## '; then
+          if ! awk 'NF { ok = /^## /; exit } END { exit !ok }' "$RUNNER_TEMP/out/notes.md"; then
             echo "::error::The section [$version] of CHANGELOG.md must open with its headline: one line, all of it in bold."
             exit 1
           fi
