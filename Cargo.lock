@@ -13,14 +13,14 @@ dependencies = [
 
 [[package]]
 name = "anycu-ax"
-version = "0.3.0"
+version = "0.3.1-dev"
 dependencies = [
  "anycu-sys",
 ]
 
 [[package]]
 name = "anycu-capture"
-version = "0.3.0"
+version = "0.3.1-dev"
 dependencies = [
  "anycu-sys",
  "block2",
@@ -33,7 +33,7 @@ dependencies = [
 
 [[package]]
 name = "anycu-engine"
-version = "0.3.0"
+version = "0.3.1-dev"
 dependencies = [
  "anycu-ax",
  "anycu-capture",
@@ -48,7 +48,7 @@ dependencies = [
 
 [[package]]
 name = "anycu-ffi"
-version = "0.3.0"
+version = "0.3.1-dev"
 dependencies = [
  "anycu-protocol",
  "anycu-runtime",
@@ -59,14 +59,14 @@ dependencies = [
 
 [[package]]
 name = "anycu-input"
-version = "0.3.0"
+version = "0.3.1-dev"
 dependencies = [
  "anycu-sys",
 ]
 
 [[package]]
 name = "anycu-mcp"
-version = "0.3.0"
+version = "0.3.1-dev"
 dependencies = [
  "anycu-protocol",
  "libc",
@@ -75,7 +75,7 @@ dependencies = [
 
 [[package]]
 name = "anycu-policy"
-version = "0.3.0"
+version = "0.3.1-dev"
 dependencies = [
  "regex",
  "serde",
@@ -84,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "anycu-protocol"
-version = "0.3.0"
+version = "0.3.1-dev"
 dependencies = [
  "libc",
  "serde",
@@ -93,7 +93,7 @@ dependencies = [
 
 [[package]]
 name = "anycu-runtime"
-version = "0.3.0"
+version = "0.3.1-dev"
 dependencies = [
  "anycu-engine",
  "anycu-policy",
@@ -108,7 +108,7 @@ dependencies = [
 
 [[package]]
 name = "anycu-spike"
-version = "0.3.0"
+version = "0.3.1-dev"
 dependencies = [
  "anycu-ax",
  "anycu-capture",
@@ -121,7 +121,7 @@ dependencies = [
 
 [[package]]
 name = "anycu-sys"
-version = "0.3.0"
+version = "0.3.1-dev"
 
 [[package]]
 name = "base64"
