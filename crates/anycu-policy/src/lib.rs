@@ -3258,6 +3258,23 @@ mod tests {
         let mut auto = Settings::default();
         auto.approvals.autonomy = Autonomy::Autonomous;
         assert_eq!(Policy::new(&auto).check(&upload), Decision::Allow);
+        // Only that: files to another drive, and sharing to no website, are answered as any risky step is.
+        let drive = Check {
+            effect: Some(FileEffect {
+                op: FileOp::Copy,
+                cross_volume: true,
+                ..file("/Volumes/USB", false)
+            }),
+            ..base("Paste Item")
+        };
+        let share = Check {
+            effect: Some(FileEffect {
+                dest: None,
+                ..file("", false)
+            }),
+            ..base("Share")
+        };
+        assert!(chat(&Settings::default(), &drive) && chat(&Settings::default(), &share));
         // A sign-in never goes there.
         for (what, c) in [
             (
