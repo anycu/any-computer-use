@@ -169,7 +169,7 @@ impl Hand<'_> {
         if shown != Some(true) {
             return String::new();
         }
-        if !self.rt.settings().approvals.hand_off_sign_ins {
+        if !self.rt.settings().approvals.hands_off_sign_ins() {
             return "\nThis page asks for a sign-in. AnyCU never types passwords; if one is already filled in you may continue.".into();
         }
         format!(

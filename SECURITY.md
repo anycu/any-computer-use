@@ -138,8 +138,15 @@ These are how AnyCU works today. A report that only restates one is not new, but
   your normal Chrome windows and work in one without showing it, signed in as you. Incognito tabs and tabs on Blocked
   websites are left out. AnyCU doesn't ask before an agent uses one of your tabs, unless the tab shows a file on your Mac or
   you turned on the question before a new website. What an agent does there asks as anywhere else.
-- **Some settings ask less.** Under Autonomous, or in an app set to Full access, sending and deleting don't
-  ask. Paying, sign-ins, card numbers and keys, and typing into a terminal still do, unless you turn that off.
+- **Some settings ask less.** Under Autonomous, or in an app set to Full access, sending and deleting don't ask. Under
+  Autonomous, giving files to a website doesn't either: a page that misleads the agent can then get a document from your
+  Mac. Hidden files, files in a hidden folder or a Library folder, key and password stores, and files AnyCU can't name still
+  ask. So do paying, sign-ins, card numbers and keys, and typing into a terminal, unless you turn that off.
+- **Unattended asks nothing.** In that mode an agent pays, types into a terminal and gives any file to a website without a
+  question, and no sign-in is handed to you. A page that misleads the agent meets no question there. It is off unless you
+  choose it, Settings asks before turning it on, and it is a loosening (Touch ID where you turned that on). What AnyCU
+  never does it doesn't do there either: blocked apps and websites, password fields, a locked Mac, a browser's warning
+  about an unsafe site.
 - **Text read from apps and pages is data**, but a model can still be misled by it. That is why irreversible
   actions ask.
 - **Blocked websites inside other pages.** When a blocked website is shown in a frame inside another page, AnyCU leaves its

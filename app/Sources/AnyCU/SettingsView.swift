@@ -181,7 +181,7 @@ struct SettingItem: Identifiable {
         .init(id: "app-rules", pane: .apps, title: "Apps with their own rule", keywords: "per app tier access full ask see click type"),
         .init(id: "default-tier", pane: .apps, title: "Access for other apps", keywords: "default tier every other app new apps see click type full ask first"),
 
-        .init(id: "autonomy", pane: .approvals, title: "How much agents do on their own", keywords: "autonomous balanced ask every step yolo confirm"),
+        .init(id: "autonomy", pane: .approvals, title: "How much agents do on their own", keywords: "autonomous unattended balanced ask every step yolo confirm no questions"),
         .init(id: "payments", pane: .approvals, title: "Paying", keywords: "ask before pay buy purchase order checkout subscribe donate money every mode autonomous"),
         .init(id: "sign-ins", pane: .approvals, title: "Sign-ins are handed to me", keywords: "login log in password sign in hand off every mode autonomous"),
         .init(id: "sensitive-text", pane: .approvals, title: "Card numbers and keys typed into a web page", keywords: "ask before credit card iban ssn social security api key sensitive"),
@@ -584,7 +584,7 @@ struct AgentRuleRow: View {
             set: { on in core.update { $0.agents.rules[name]?.answers_all_in_chat = on } }
         )) {
             Text("Also paying and other questions asked in every mode")
-            Text((!chat ? "Turn on Answers in chat first. " : autonomous ? "On because agents are set to Autonomous (Approvals). " : "")
+            Text((!chat ? "Turn on Answers in chat first. " : autonomous ? "On because agents work on their own (Approvals). " : "")
                 + "A yes from its chat is that app's word that you answered. Sign-ins always stay on this Mac.")
         }
         .accessibilityLabel("Also paying and other questions asked in every mode, \(name)")
@@ -593,7 +593,7 @@ struct AgentRuleRow: View {
     }
 
     private var chat: Bool { rule?.answers_in_chat ?? false }
-    private var autonomous: Bool { core.settings?.approvals.autonomy == .autonomous }
+    private var autonomous: Bool { [.autonomous, .unattended].contains(core.settings?.approvals.autonomy) }
 
     /// The agent is connected, and its app said that it can't show questions.
     private var noChat: Bool {
@@ -769,6 +769,7 @@ struct ApprovalsPane: View {
     private var unused: String? {
         switch a?.autonomy {
         case .autonomous: "Not asked in Autonomous. "
+        case .unattended: "Not asked in Unattended. "
         case .ask_every_step: "Every step is asked. "
         default: nil
         }
@@ -777,7 +778,7 @@ struct ApprovalsPane: View {
     var body: some View {
         Form {
             Section {
-                Picker("How much agents do on their own", selection: setting(\.approvals.autonomy, default: .balanced)) {
+                Picker("How much agents do on their own", selection: mode) {
                     ForEach(Autonomy.allCases) { x in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(x.label)
@@ -792,6 +793,12 @@ struct ApprovalsPane: View {
                 Text("How much agents do on their own")
             } footer: {
                 Text("An app with Full access (Settings → Apps) asks as in Autonomous, whatever you choose here.")
+            }
+            .confirmationDialog("Let agents work unattended?", isPresented: $confirmUnattended) {
+                Button("Turn On Unattended", role: .destructive) { core.update { $0.approvals.autonomy = .unattended } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Agents will pay, type into terminals and give files to websites without asking, and no sign-in is handed to you. Nothing AnyCU does can undo a payment or take a file back. Turn this on only if you accept that.")
             }
             Section {
                 Toggle(isOn: setting(\.approvals.ask_for_payments, default: true)) {
@@ -811,10 +818,11 @@ struct ApprovalsPane: View {
                     Text("Before an agent types into a terminal inside an editor or a web page. A terminal runs what is typed as a command.")
                 }.settingRow("terminals")
             } header: {
-                Text("Asked in every mode")
+                Text("Asked in every mode but Unattended")
             } footer: {
-                Text("Turning one off loosens a rule. Autonomous asks only these and what has no switch: pasting your clipboard, giving files to a website, opening files on this Mac in a browser, and the first use of an app you set to \"Ask first\".")
+                Text((a?.autonomy == .unattended ? "Unattended asks none of these, whatever the switches say. " : "") + "Turning one off loosens a rule. Autonomous asks only these and what has no switch: pasting your clipboard, opening files on this Mac in a browser, and the first use of an app you set to \"Ask first\". It doesn't ask before files go to a website, except hidden files, key files and files it can't name.")
             }
+            .disabled(a?.autonomy == .unattended)
             Section {
                 Toggle(isOn: setting(\.approvals.ask_for_risky_buttons, default: true)) {
                     Text("Risky buttons")
@@ -886,6 +894,21 @@ struct ApprovalsPane: View {
 
     private func line(_ text: String) -> String { (unused ?? "") + text }
 
+    @State private var confirmUnattended = false
+    /// The mode, with a question before the one that asks nothing is turned on.
+    private var mode: Binding<Autonomy> {
+        Binding(
+            get: { a?.autonomy ?? .balanced },
+            set: { v in
+                if v == .unattended && a?.autonomy != .unattended {
+                    confirmUnattended = true
+                } else {
+                    core.update { $0.approvals.autonomy = v }
+                }
+            }
+        )
+    }
+
     /// The bundle id of an app the user picks in an Open panel.
     private func chooseApp() -> String? {
         let p = NSOpenPanel()
@@ -941,10 +964,13 @@ struct BrowsersPane: View {
                 }.settingRow("close-window")
             }
             Section {
-                let autonomous = core.settings?.approvals.autonomy == .autonomous
+                let mode = core.settings?.approvals.autonomy
+                let autonomous = mode == .autonomous || mode == .unattended
                 Toggle(isOn: setting(\.browsers.ask_new_sites, default: false)) {
                     Text("Ask before a new website")
-                    Text(autonomous
+                    Text(mode == .unattended
+                         ? "While agents are Unattended (Settings → Approvals), no website and no file is asked about, whatever this switch says."
+                         : autonomous
                          ? "While agents are Autonomous (Settings → Approvals), websites are not asked about, whatever this switch says. Opening files on this Mac in a browser still asks."
                          : "On: the first time an agent uses a website you are asked, and \"Always allow\" remembers it. Off: agents may use any website you haven't blocked. Opening files on this Mac in a browser always asks, on or off.")
                 }.settingRow("new-sites")

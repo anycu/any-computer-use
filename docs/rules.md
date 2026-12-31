@@ -11,7 +11,7 @@ and [Limits](limits.md) says where recognition ends.
 - deletes something for good (moving it to the Trash doesn't ask)
 - shares something, or presses a button such as Confirm, Merge or Deploy
 - copies or moves files to another drive
-- gives files to a website, or opens a file on your Mac in a browser
+- gives files to a website (not in Autonomous), or opens a file on your Mac in a browser
 - types a card number, IBAN, US Social Security number or API key into a web page
 - types into a terminal it recognises inside another app or a web page
 - pastes what you copied
@@ -44,7 +44,12 @@ chat. A yes there counts once, never as "Always allow", and it is that app's wor
 - A blocked website shown in a frame inside another page is left out of what an agent reads and covered in pictures.
 - The button that goes on past a browser's "unsafe site" warning is refused, by its English name.
 
-**Modes.** Balanced, the default, asks as listed above. Ask every step also asks before every click and keystroke.
+**Modes.** Four of them. Balanced, the default, asks as listed above. Ask every step also asks before every click and keystroke.
 Autonomous, and an app you set to Full access, ask only what every mode asks: paying, sign-ins, card numbers and keys,
-typing into a terminal, your clipboard, files for a website and files opened in a browser. The first four have switches in
+typing into a terminal, your clipboard and files opened in a browser. In Autonomous, files an agent gives to a website
+go without a question, except a file AnyCU can't name, a hidden file or one in a hidden folder or a Library folder, and
+a key or password store. The first four have switches in
 Settings → Approvals; [settings.md](settings.md) explains every setting.
+Unattended asks nothing at all: not before paying, a terminal or any file, and no sign-in is handed to you. It is for
+work nobody is there to answer, it is off unless you choose it, and Settings asks before turning it on. "Every mode" on
+this page means every mode but that one.

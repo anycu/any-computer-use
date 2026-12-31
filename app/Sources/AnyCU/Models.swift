@@ -119,20 +119,22 @@ enum Tier: String, Codable, CaseIterable, Identifiable {
 }
 
 enum Autonomy: String, Codable, CaseIterable, Identifiable {
-    case ask_every_step, balanced, autonomous
+    case ask_every_step, balanced, autonomous, unattended
     var id: String { rawValue }
     var label: String {
         switch self {
         case .ask_every_step: "Ask every step"
         case .balanced: "Balanced"
         case .autonomous: "Autonomous"
+        case .unattended: "Unattended"
         }
     }
     var detail: String {
         switch self {
         case .ask_every_step: "Agents ask before every action in an app. Looking doesn't ask."
         case .balanced: "Agents ask before what can't be undone, such as sending, paying or deleting for good. Recommended."
-        case .autonomous: "Agents ask only before what is asked in every mode (below), and you can answer those in the agent's chat too, except sign-ins. Blocked apps, blocked websites and password fields stay off-limits."
+        case .autonomous: "Agents ask only before paying and the few other things listed below, and you can answer those in the agent's chat too, except sign-ins. Blocked apps, blocked websites and password fields stay off-limits."
+        case .unattended: "Agents ask nothing, because nobody is there to answer: not before paying, typing into a terminal or giving away a file, and no sign-in is handed to you. At your own risk. Blocked apps, blocked websites and password fields stay off-limits."
         }
     }
 }

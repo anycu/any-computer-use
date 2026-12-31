@@ -289,6 +289,13 @@ folders) and `ANYCU_TRACE=1` (step timings in the headless log); always scope te
   (`runtime/src/tasks.rs`) · Preview (`Preview.swift`) · Connecting agents (`runtime/src/agents.rs`) · Settings (`SettingsView.swift`, `policy/src/transfer.rs`, `Uninstall.swift`).
   Permissions: also `PermissionGuide.swift` and `runtime/src/permissions.rs`.
 - Fixed blocked apps: terminals, automation, System Settings, Keychain, password managers, auth dialogs, AnyCU itself. Hidden from agents, and the refusal text doesn't reveal they exist.
+- Modes (`approvals.autonomy`): Ask every step, Balanced (default), Autonomous, Unattended. **Unattended asks nothing**, and
+  "in every mode" in this file means every mode but that one: no question about paying, sensitive text, a terminal, the
+  clipboard or a file, and no hand-off of a sign-in. What asks is decided in one place, `Approvals::asks_before_paying`,
+  `asks_before_terminals`, `asks_before_sensitive_text` and `hands_off_sign_ins`: read those, never the switches. What is
+  refused outright stays refused there (blocked apps and websites, password fields, ⌘V, the unsafe-site bypass, a locked
+  Mac), a new program is still asked about, and so is an app set to "Ask first". Choosing it is a loosening, and Settings
+  asks first (`ApprovalsPane.mode`).
 - Nothing asks which app or website an agent may use, only once whether a new program may use AnyCU; AnyCU asks before what can't be undone.
   **Paying asks in every mode**, Autonomous and Full access included (`approvals.ask_for_payments`, on; off is a
   loosening): a control whose label holds a phrase of `policy::PAYMENT` (whole words; no lone "order", "book" or
@@ -296,7 +303,10 @@ folders) and `ANYCU_TRACE=1` (step timings in the headless log); always scope te
   default button in an extension tab (`web::return_pays`), by any such control on the page through Accessibility, search
   fields aside (`tools::paying`, `policy::may_submit_form`). A yes to another question about the same action is
   none to paying: it is asked as well (`Policy::payment`). The other things that ask in every mode: sensitive text typed into a
-  page, the user's clipboard, files given to a website, files on this Mac opened in a browser.
+  page, the user's clipboard, files on this Mac opened in a browser. Files given to a website ask in Balanced and Ask every
+  step, and in a browser set to Full access; Autonomous lets them go, except files it can't name and private ones
+  (`policy::private_file`: hidden, in a Library folder, key and password stores). An agent's chat answers that question only
+  where it answers every question (`chat_may_answer`).
 - **A terminal inside another app or a page asks in every mode** (`approvals.ask_for_terminals`, on; off is a loosening):
   text, any key and a menu's Paste that go into one, never clicks or reads. The engine reports facts (`Engine::terminal`:
   xterm.js by its class names, a native field's name, or can't tell), `policy::terminal` judges them; "can't tell" asks only

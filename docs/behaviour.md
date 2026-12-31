@@ -1018,6 +1018,9 @@ ones in `AGENTS.md`: read the section before you change that feature's code, and
 - Panes (`SettingsView.swift`): General, Agents, Apps, Approvals, Browsers, Preview, Privacy, Advanced; each answers one
   question. A row is something a person decides. Every key, with its default, whether it can loosen a rule and its row:
   `docs/settings.md`; a unit test (`transfer.rs`) fails when a key or a default there is wrong.
+- Unattended (Approvals) is turned on only after a question that says what it lets through ("Let agents work unattended?",
+  Cancel as the default); the picker stays where it was until the answer. While it is on, the four switches of "Asked in
+  every mode but Unattended" are disabled and their footer says that none of them counts.
 - A row that doesn't count right now is disabled and its line says why first: the four switches of "Balanced also asks
   before" and the user's own words and apps ("Not asked in Autonomous.", "Every step is asked."), those words and apps
   while the switch they add to is off, the cursor in the Dock icon while AnyCU isn't in the Dock. Only "Longest wait" and
