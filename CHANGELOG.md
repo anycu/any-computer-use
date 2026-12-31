@@ -5,6 +5,16 @@ All notable changes to AnyCU are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
+**Agents that ask less**
+
+Autonomous now stops only before paying and a few rare things, so an agent gives a file to a website without asking.
+A new mode, Unattended, asks nothing at all, for work nobody is there to answer.
+
+> [!IMPORTANT]
+> If you use Autonomous: files now go to a website without a question. Private files and files AnyCU can't name still ask.
+
 ### Added
 
 - **Unattended.** A fourth mode, for work nobody is there to answer: agents ask nothing, not before paying, typing into
