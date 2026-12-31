@@ -121,6 +121,38 @@ pub enum Autonomy {
     /// except private ones and ones AnyCU can't name.
     /// Blocked apps, blocked websites and password fields stay off-limits.
     Autonomous,
+    /// Ask nothing: nobody is there to answer. Not before paying, sensitive text, a terminal, the user's clipboard or
+    /// any file, and no sign-in is handed over. What AnyCU never does stays as it is: blocked apps and websites,
+    /// password fields, a locked Mac, a browser's warning about an unsafe site. A program AnyCU doesn't know is
+    /// still asked about (`agents.new_agents`), and so is an app set to "Ask first".
+    Unattended,
+}
+
+impl Autonomy {
+    /// The agent works on its own: no question about a risky action, an app or a website.
+    pub fn on_its_own(self) -> bool {
+        matches!(self, Autonomy::Autonomous | Autonomy::Unattended)
+    }
+}
+
+impl Approvals {
+    /// Whether paying asks: its switch is on, and the mode isn't the one that asks nothing. The
+    /// three below alike. Read these, never the switches themselves, to decide what asks.
+    pub fn asks_before_paying(&self) -> bool {
+        self.ask_for_payments && self.autonomy != Autonomy::Unattended
+    }
+
+    pub fn asks_before_terminals(&self) -> bool {
+        self.ask_for_terminals && self.autonomy != Autonomy::Unattended
+    }
+
+    pub fn asks_before_sensitive_text(&self) -> bool {
+        self.ask_for_sensitive_text && self.autonomy != Autonomy::Unattended
+    }
+
+    pub fn hands_off_sign_ins(&self) -> bool {
+        self.hand_off_sign_ins && self.autonomy != Autonomy::Unattended
+    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -717,10 +749,16 @@ impl Settings {
             Autonomy::AskEveryStep => 0,
             Autonomy::Balanced => 1,
             Autonomy::Autonomous => 2,
+            Autonomy::Unattended => 3,
         };
         let (p, q) = (&self.approvals, &new.approvals);
         if rank(q.autonomy) > rank(p.autonomy) {
-            out.push("let agents act with fewer approvals".into());
+            out.push(if q.autonomy == Autonomy::Unattended {
+                "let agents act with no approvals at all: paying, terminals and sign-ins included"
+                    .into()
+            } else {
+                "let agents act with fewer approvals".into()
+            });
         }
         for (was, now, what) in [
             (
@@ -956,6 +994,16 @@ mod loosening_tests {
         t.apps.blocked.push("com.x".into());
         t.agents.new_agents = NewAgents::Refuse;
         assert!(a.loosenings(&t).is_empty());
+        // From any mode to the one that asks nothing is one, and it says what that includes.
+        let mut auto = a.clone();
+        auto.approvals.autonomy = Autonomy::Autonomous;
+        let mut unattended = a.clone();
+        unattended.approvals.autonomy = Autonomy::Unattended;
+        for from in [&a, &auto] {
+            let l = from.loosenings(&unattended);
+            assert!(l.iter().any(|x| x.contains("no approvals at all")), "{l:?}");
+        }
+        assert!(unattended.loosenings(&auto).is_empty());
         // Each of these is.
         let cases: [fn(&mut Settings); 12] = [
             |s| s.approvals.ask_for_file_transfers = false,

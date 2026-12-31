@@ -954,7 +954,7 @@ impl<'a> Policy<'a> {
                 "AnyCU never types passwords.".into()
             },
         };
-        let hands = self.settings.approvals.hand_off_sign_ins;
+        let hands = self.settings.approvals.hands_off_sign_ins();
         if let Some(t) = c.target
             && t.secure
             && c.need == Need::Type
@@ -999,8 +999,10 @@ impl<'a> Policy<'a> {
             return deny("press_key won't paste the user's clipboard. Use the paste tool with the text you want to insert.".into());
         }
         let a = &self.settings.approvals;
-        // Autonomous, and an app with Full access, don't ask about risky actions.
-        let free = tier == Tier::Full || a.autonomy == Autonomy::Autonomous;
+        // Autonomous and Unattended, and an app with Full access, don't ask about risky actions.
+        let free = tier == Tier::Full || a.autonomy.on_its_own();
+        // Unattended asks nothing: not about the user's clipboard or any file either.
+        let unattended = a.autonomy == Autonomy::Unattended;
         // Finder's Paste Item / Move Item Here act on the files on the user's clipboard: always ask,
         // naming them, whatever the app's tier or the autonomy setting. Files handed to a website
         // leave the Mac: asked about too, except in Autonomous, the mode the user chose for that (an
@@ -1012,6 +1014,7 @@ impl<'a> Policy<'a> {
                 && !e.items.iter().any(|p| private_file(p))
         };
         if c.need != Need::See
+            && !unattended
             && let Some(e) = &c.effect
             && (e.from_clipboard || (e.op == FileOp::Share && e.dest.is_some() && !unasked(e)))
             && let Some(d) = self.file_decision(c, e)
@@ -1023,6 +1026,7 @@ impl<'a> Policy<'a> {
         }
         if let Some(t) = c.target
             && c.need != Need::See
+            && !unattended
             && !c.agent_clipboard
             && (t.paste || is_paste_menu_item(t.role, t.label))
         {
@@ -1074,7 +1078,7 @@ impl<'a> Policy<'a> {
     /// names what it is (masked) and where it goes, whatever the app's tier or the autonomy.
     pub fn sensitive_text(&self, c: &Check) -> Option<Decision> {
         if c.need != Need::Type
-            || !self.settings.approvals.ask_for_sensitive_text
+            || !self.settings.approvals.asks_before_sensitive_text()
             || !is_browser(c.bundle_id)
         {
             return None;
@@ -1130,7 +1134,7 @@ impl<'a> Policy<'a> {
     /// Autonomous, or where the user opted the agent in.
     pub fn chat_answers_all(&self, agent: &str) -> bool {
         self.tells_every_question()
-            && (self.settings.approvals.autonomy == Autonomy::Autonomous
+            && (self.settings.approvals.autonomy.on_its_own()
                 || self
                     .agent_rule(agent)
                     .is_some_and(|r| r.answers_all_in_chat))
@@ -1140,14 +1144,14 @@ impl<'a> Policy<'a> {
     /// into a terminal: it can't be told, so every question stays on the Mac.
     fn tells_every_question(&self) -> bool {
         let a = &self.settings.approvals;
-        a.ask_for_payments && a.ask_for_terminals && a.hand_off_sign_ins
+        a.asks_before_paying() && a.asks_before_terminals() && a.hands_off_sign_ins()
     }
 
     /// The question about paying, or `None` when the action pays nothing. It asks whatever the
     /// app's tier or the autonomy, and `check` may ask about something else first (sensitive text,
     /// files, the clipboard): a yes to that is none to this, so the caller asks this one too.
     pub fn payment(&self, c: &Check) -> Option<Decision> {
-        if !self.settings.approvals.ask_for_payments || c.need == Need::See {
+        if !self.settings.approvals.asks_before_paying() || c.need == Need::See {
             return None;
         }
         if let Some(t) = acted_on(c).filter(|t| is_payment(t.label)) {
@@ -1184,7 +1188,7 @@ impl<'a> Policy<'a> {
         let pastes = c
             .target
             .is_some_and(|t| t.paste || is_paste_menu_item(t.role, t.label));
-        if !self.settings.approvals.ask_for_terminals
+        if !self.settings.approvals.asks_before_terminals()
             || c.terminal == Terminal::No
             || (c.need != Need::Type && !pastes)
         {
@@ -3052,6 +3056,172 @@ mod tests {
         // Still whole words only.
         assert!(!asks_to_pay("Pay\u{200b}load"));
         assert!(!asks_to_pay("Order\u{a0}history"));
+    }
+
+    #[test]
+    fn unattended_asks_nothing_and_still_never_does_what_is_refused() {
+        let chrome = "com.google.Chrome";
+        let base = Check {
+            agent: "Codex",
+            bundle_id: chrome,
+            app_name: "Google Chrome",
+            need: Need::Click,
+            verb: "click",
+            target: None,
+            text: None,
+            key: None,
+            granted_this_run: false,
+            effect: None,
+            agent_clipboard: false,
+            dest: None,
+            site: None,
+            recent: None,
+            sign_in: None,
+            pays: None,
+            terminal: Terminal::No,
+        };
+        let on = |role, label| TargetDesc {
+            role,
+            label,
+            secure: false,
+            identified: true,
+            in_web: true,
+            paste: false,
+        };
+        let typing = |text| Check {
+            need: Need::Type,
+            verb: "type",
+            text: Some(text),
+            ..base
+        };
+        let key = vec!["/Users/x/.ssh/id_ed25519".to_string()];
+        let files = |from_clipboard, dest| FileEffect {
+            op: if from_clipboard {
+                FileOp::Copy
+            } else {
+                FileOp::Share
+            },
+            items: &key,
+            dest: Some(dest),
+            cross_volume: false,
+            src_volume: None,
+            dest_volume: None,
+            from_clipboard,
+        };
+        let mut auto = Settings::default();
+        auto.approvals.autonomy = Autonomy::Autonomous;
+        let mut unattended = Settings::default();
+        unattended.approvals.autonomy = Autonomy::Unattended;
+        // Everything Autonomous still asks about, and a sign-in it hands over.
+        for (what, c) in [
+            (
+                "paying",
+                Check {
+                    target: Some(on("AXButton", "Pay now")),
+                    ..base
+                },
+            ),
+            ("a card number", typing("4242 4242 4242 4242")),
+            (
+                "a terminal",
+                Check {
+                    terminal: Terminal::Yes,
+                    ..typing("ls")
+                },
+            ),
+            (
+                "the clipboard",
+                Check {
+                    target: Some(TargetDesc {
+                        paste: true,
+                        ..on("AXMenuItem", "Paste")
+                    }),
+                    ..base
+                },
+            ),
+            (
+                "files on the clipboard",
+                Check {
+                    effect: Some(files(true, "/tmp")),
+                    ..base
+                },
+            ),
+            (
+                "a key for a website",
+                Check {
+                    effect: Some(files(false, "example.com")),
+                    ..base
+                },
+            ),
+            (
+                "a sign-in",
+                Check {
+                    sign_in: Some(true),
+                    target: Some(on("AXButton", "Sign in")),
+                    ..base
+                },
+            ),
+        ] {
+            let asked = Policy::new(&auto).check(&c);
+            assert!(matches!(asked, Decision::Ask { .. }), "{what}: {asked:?}");
+            assert_eq!(
+                Policy::new(&unattended).check(&c),
+                Decision::Allow,
+                "{what}"
+            );
+        }
+        // Its switches stay as they are for the other modes.
+        let a = &unattended.approvals;
+        assert!(a.ask_for_payments && a.ask_for_terminals && a.hand_off_sign_ins);
+        assert!(!a.asks_before_paying() && !a.asks_before_terminals());
+        assert!(!a.asks_before_sensitive_text() && !a.hands_off_sign_ins());
+        assert!(auto.approvals.asks_before_paying() && auto.approvals.hands_off_sign_ins());
+        // What AnyCU never does, it doesn't do there either.
+        for (what, c) in [
+            (
+                "a password field",
+                Check {
+                    target: Some(TargetDesc {
+                        secure: true,
+                        ..on("AXTextField", "Password")
+                    }),
+                    ..typing("hunter2")
+                },
+            ),
+            (
+                "the user's clipboard by its key",
+                Check {
+                    need: Need::Type,
+                    key: Some("cmd+v"),
+                    ..base
+                },
+            ),
+            (
+                "a browser's warning",
+                Check {
+                    target: Some(on("AXLink", "Proceed to example.com (unsafe)")),
+                    ..base
+                },
+            ),
+            (
+                "a blocked app",
+                Check {
+                    bundle_id: "com.apple.Terminal",
+                    ..base
+                },
+            ),
+        ] {
+            let d = Policy::new(&unattended).check(&c);
+            assert!(matches!(d, Decision::Deny { .. }), "{what}: {d:?}");
+        }
+        // An app the user set to "Ask first" still asks before its first use.
+        let mut ask_first = unattended.clone();
+        ask_first.apps.rules.insert(chrome.into(), Tier::Ask);
+        let d = Policy::new(&ask_first).check(&base);
+        assert!(
+            matches!(&d, Decision::Ask { kind, .. } if *kind == AskKind::AppAccess),
+            "{d:?}"
+        );
     }
 
     #[test]

@@ -2297,7 +2297,7 @@ fn act_once(rt: &Runtime, run: &RunInfo, tool: &str, a: &Args) -> ActResult {
     };
     let submits = may_submit(as_tool, a, key, judged, &app.bundle_id);
     // Also for text into a password field: the hand-off then watches that field.
-    let submits = rt.settings().approvals.hand_off_sign_ins
+    let submits = rt.settings().approvals.hands_off_sign_ins()
         && (submits || info.as_ref().is_some_and(|i| i.secure))
         && match engine.password_near(&qp, target) {
             Ok(shown) => submits && may_be_sign_in(shown),
@@ -2306,7 +2306,7 @@ fn act_once(rt: &Runtime, run: &RunInfo, tool: &str, a: &Args) -> ActResult {
         };
     // Return in a field can press a button of the page that pays, without touching it.
     let what_pays = || -> Result<Option<String>, EngineError> {
-        if rt.settings().approvals.ask_for_payments
+        if rt.settings().approvals.asks_before_paying()
             && menu.is_none()
             && presses_return(tool, key, raw_text)
             && let Some(i) = info.as_ref().filter(|i| i.in_web)
@@ -2336,7 +2336,7 @@ fn act_once(rt: &Runtime, run: &RunInfo, tool: &str, a: &Args) -> ActResult {
     let pastes = info
         .as_ref()
         .is_some_and(|i| i.paste || anycu_policy::is_paste_menu_item(&i.role, &i.label));
-    let ask_for_terminals = rt.settings().approvals.ask_for_terminals;
+    let ask_for_terminals = rt.settings().approvals.asks_before_terminals();
     let mut terminal = Terminal::No;
     // The one it was, and the one a pop-up's Paste option goes into: each has its own answer.
     let (mut into, mut paste_into) = (None, None);

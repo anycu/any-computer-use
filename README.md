@@ -96,8 +96,8 @@ Sign-ins are yours: a card appears, the agent waits, you sign in, the agent goes
 - opens a website you blocked
 - connects an agent by itself: you tick each one
 
-Three modes set how often it asks: Balanced (the default), Ask every step, and Autonomous. Paying and sign-ins ask in
-every mode. [Every rule in full](docs/rules.md), and [every setting](docs/settings.md).
+Four modes set how often it asks: Balanced (the default), Ask every step, Autonomous, which asks before paying and
+little else, and Unattended, which asks nothing and is yours to turn on at your own risk. [Every rule in full](docs/rules.md), and [every setting](docs/settings.md).
 
 ## Works with
 

@@ -5,6 +5,13 @@ All notable changes to AnyCU are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Unattended.** A fourth mode, for work nobody is there to answer: agents ask nothing, not before paying, typing into
+  a terminal or giving a file to a website, and no sign-in is handed to you. Off unless you choose it in Settings →
+  Approvals, which asks first. Blocked apps, blocked websites and password fields stay off-limits.
+  ([#34](https://github.com/anycu/any-computer-use/pull/34))
+
 ### Changed
 
 - **Autonomous.** Giving files to a website no longer asks in Autonomous. Hidden files, files in a Library folder, key

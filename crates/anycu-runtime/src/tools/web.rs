@@ -793,12 +793,13 @@ pub(crate) fn frame_rule(s: &anycu_policy::Settings) -> Option<anycu_engine::Sit
 /// equal it (those are lower case).
 const LOCAL_FILES: &str = "files on this Mac";
 
-/// Whether `host` needs no question: the question is off, or agents are Autonomous (that mode
-/// never asks which apps or websites an agent may use). Files on this Mac
-/// are no website: they always ask.
+/// Whether `host` needs no question: the question is off, or agents work on their own (those
+/// modes never ask which apps or websites an agent may use). Files on this Mac are no website:
+/// they ask whatever the switch says, except in Unattended, which asks nothing.
 fn site_unasked(s: &anycu_policy::Settings, host: &str) -> bool {
-    host != LOCAL_FILES
-        && (!s.browsers.ask_new_sites || s.approvals.autonomy == anycu_policy::Autonomy::Autonomous)
+    use anycu_policy::Autonomy::Unattended;
+    s.approvals.autonomy == Unattended
+        || (host != LOCAL_FILES && (!s.browsers.ask_new_sites || s.approvals.autonomy.on_its_own()))
 }
 
 /// Whether this session may use `url`'s site without a question (allowed, or nothing asks).
@@ -4125,11 +4126,11 @@ pub(super) fn act(
     let hand = hand(rt, run, app, &t, query);
     // Set when the user did the step instead of the agent: what is known about it.
     let handed = std::cell::RefCell::new(None);
-    let hands = rt.settings().approvals.hand_off_sign_ins;
+    let hands = rt.settings().approvals.hands_off_sign_ins();
     // Whether what is typed goes into a terminal: read before the check, while the setting is on.
     let terminal: std::cell::RefCell<Option<Option<TerminalNode>>> = Default::default();
     let look = |b: Option<u32>, keys: bool| -> Result<(), String> {
-        if rt.settings().approvals.ask_for_terminals {
+        if rt.settings().approvals.asks_before_terminals() {
             let at = b.map(|b| locate(rt, &t, b)).transpose()?;
             let (sess, raw) = at.map_or((None, None), |(s, raw)| (s, Some(raw)));
             let sess = sess.as_deref();
@@ -4154,7 +4155,7 @@ pub(super) fn act(
         let what_pays = || -> Result<Option<String>, String> {
             let returns = presses_return(tool, key, text);
             let presses = key.is_some_and(anycu_policy::presses);
-            if !rt.settings().approvals.ask_for_payments || !(returns || presses) {
+            if !rt.settings().approvals.asks_before_paying() || !(returns || presses) {
                 return Ok(None);
             }
             // A key goes to what has the focus, whatever the page's tree says that is (or nothing).
@@ -5087,6 +5088,10 @@ mod tests {
         // Files on this Mac are no website: Autonomous still asks for them, however the
         // address is written.
         assert!(!site_unasked(&s, &files));
+        // Unattended asks about nothing, whatever the switch says.
+        let mut alone = s.clone();
+        alone.approvals.autonomy = anycu_policy::Autonomy::Unattended;
+        assert!(site_unasked(&alone, "example.com") && site_unasked(&alone, &files));
         for path in [
             "/etc/hosts",
             "~/x.html",

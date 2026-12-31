@@ -25,6 +25,7 @@ enum RenderSettings {
         put(AppsPane(), "apps")
         put(ApprovalsPane(), "approvals")
         put(ApprovalsPane(), "approvals-autonomous") { $0.approvals.autonomy = .autonomous }
+        put(ApprovalsPane(), "approvals-unattended") { $0.approvals.autonomy = .unattended }
         put(ApprovalsPane(), "approvals-every-step") { $0.approvals.autonomy = .ask_every_step }
         put(BrowsersPane(), "browsers")
         put(PreviewPane(), "preview")
