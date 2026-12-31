@@ -116,9 +116,9 @@ pub enum Autonomy {
     /// Ask before risky actions only (send, pay, delete, post…).
     #[default]
     Balanced,
-    /// Ask only before paying, sign-ins (handed to the user), sensitive text typed into a web page, pasting the user's
-    /// clipboard, giving files to a website and opening files on this Mac in a browser. Blocked apps, blocked websites and
-    /// password fields stay off-limits.
+    /// Ask only before paying, sign-ins (handed to the user), sensitive text typed into a web page, a terminal,
+    /// pasting the user's clipboard and opening files on this Mac in a browser. Files given to a website don't ask.
+    /// Blocked apps, blocked websites and password fields stay off-limits.
     Autonomous,
 }
 

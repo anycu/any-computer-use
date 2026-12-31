@@ -5,6 +5,11 @@ All notable changes to AnyCU are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Autonomous.** Giving files to a website no longer asks in Autonomous, nor in a browser set to Full access. Balanced
+  and Ask every step ask as before. (#PR)
+
 ## [0.2.0] - 2026-12-31
 
 **Answer from your chat**

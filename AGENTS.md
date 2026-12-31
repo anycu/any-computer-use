@@ -296,7 +296,8 @@ folders) and `ANYCU_TRACE=1` (step timings in the headless log); always scope te
   default button in an extension tab (`web::return_pays`), by any such control on the page through Accessibility, search
   fields aside (`tools::paying`, `policy::may_submit_form`). A yes to another question about the same action is
   none to paying: it is asked as well (`Policy::payment`). The other things that ask in every mode: sensitive text typed into a
-  page, the user's clipboard, files given to a website, files on this Mac opened in a browser.
+  page, the user's clipboard, files on this Mac opened in a browser. Files given to a website ask in Balanced and Ask every
+  step only: Autonomous, and a browser set to Full access, let them go (`free` in `Policy::check`).
 - **A terminal inside another app or a page asks in every mode** (`approvals.ask_for_terminals`, on; off is a loosening):
   text, any key and a menu's Paste that go into one, never clicks or reads. The engine reports facts (`Engine::terminal`:
   xterm.js by its class names, a native field's name, or can't tell), `policy::terminal` judges them; "can't tell" asks only

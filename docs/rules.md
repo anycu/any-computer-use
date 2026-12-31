@@ -11,7 +11,7 @@ and [Limits](limits.md) says where recognition ends.
 - deletes something for good (moving it to the Trash doesn't ask)
 - shares something, or presses a button such as Confirm, Merge or Deploy
 - copies or moves files to another drive
-- gives files to a website, or opens a file on your Mac in a browser
+- gives files to a website (not in Autonomous), or opens a file on your Mac in a browser
 - types a card number, IBAN, US Social Security number or API key into a web page
 - types into a terminal it recognises inside another app or a web page
 - pastes what you copied
@@ -23,7 +23,7 @@ counts as no.
 
 **Answers in chat** (Settings → Agents, on for every agent). An agent's app may also show AnyCU's question in its chat, and
 the first answer counts, there or on the card. What every mode asks stays on your Mac: paying, card numbers and keys,
-terminals, your clipboard, files for a website and files opened in a browser. Two things let the chat answer those too:
+terminals, your clipboard and files opened in a browser. Two things let the chat answer those too:
 Autonomous, and the second switch of an agent, which is off. Sign-ins and a new program are never answered in
 chat. A yes there counts once, never as "Always allow", and it is that app's word that you answered.
 
@@ -46,5 +46,6 @@ chat. A yes there counts once, never as "Always allow", and it is that app's wor
 
 **Modes.** Balanced, the default, asks as listed above. Ask every step also asks before every click and keystroke.
 Autonomous, and an app you set to Full access, ask only what every mode asks: paying, sign-ins, card numbers and keys,
-typing into a terminal, your clipboard, files for a website and files opened in a browser. The first four have switches in
+typing into a terminal, your clipboard and files opened in a browser. Files an agent gives to a website go without a
+question there. The first four have switches in
 Settings → Approvals; [settings.md](settings.md) explains every setting.
